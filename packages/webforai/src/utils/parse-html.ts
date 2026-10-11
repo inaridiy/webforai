@@ -4,6 +4,7 @@ import { fromParse5 } from "hast-util-from-parse5";
 import { type DefaultTreeAdapterMap, parse, parseFragment } from "parse5";
 import { PLAYER_RESPONSE_VARIABLE } from "../adapters/sites/youtube";
 import { CHALLENGE_PATTERN } from "../detect-client-shell";
+import { parseWithHtmlparser2 } from "./parse-html-htmlparser2";
 import { isStreamingInstruction } from "./react-streaming";
 
 type Parse5Node = DefaultTreeAdapterMap["node"];
@@ -226,6 +227,9 @@ export const stripScriptBodies = (html: string): string => {
  */
 export const parseHtml = (html: string, options: { fragment?: boolean } = {}): Root => {
 	const source = html.length > LARGE_DOCUMENT_CHARS ? stripScriptBodies(html) : html;
+	if (options.fragment) {
+		return parseWithHtmlparser2(source, MAX_ELEMENT_DEPTH, LINE_ELEMENTS);
+	}
 	const document = options.fragment
 		? parseFragment(source, { scriptingEnabled: false })
 		: parse(source, { scriptingEnabled: false });

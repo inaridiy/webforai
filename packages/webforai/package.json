@@ -147,6 +147,8 @@
 		"hast-util-to-mdast": "^10.1.0",
 		"hast-util-to-string": "^3.0.0",
 		"hast-util-to-text": "^4.0.0",
+		"hastscript": "^9.0.1",
+		"htmlparser2": "^10.1.0",
 		"mathml-to-latex": "^1.4.1",
 		"mdast-util-gfm": "^3.0.0",
 		"mdast-util-math": "^3.0.0",

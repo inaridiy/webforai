@@ -464,6 +464,12 @@ importers:
       hast-util-to-text:
         specifier: ^4.0.0
         version: 4.0.2
+      hastscript:
+        specifier: ^9.0.1
+        version: 9.0.1
+      htmlparser2:
+        specifier: ^10.1.0
+        version: 10.1.0
       mathml-to-latex:
         specifier: ^1.4.1
         version: 1.4.1
