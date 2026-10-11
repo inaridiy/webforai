@@ -158,12 +158,9 @@ export const removeAll = (root: Element | Hast, selectors: string[] | undefined)
 		return;
 	}
 
-	const doomed = new Set<Element>();
-	for (const selector of selectors) {
-		for (const element of selectAll(selector, root)) {
-			doomed.add(element);
-		}
-	}
+	// One selector list, so the tree is walked once rather than once per selector: on a large page
+	// with a dozen removal selectors the separate walks were most of an adapter's cost.
+	const doomed = new Set<Element>(selectAll(selectors.join(", "), root));
 
 	if (doomed.size > 0) {
 		pruneInPlace(root, (node) => !(isElement(node) && doomed.has(node)));

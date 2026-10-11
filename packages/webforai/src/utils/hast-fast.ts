@@ -307,9 +307,24 @@ export const property = (element: Element, key: string): unknown => {
 	return properties[camelCaseAttribute(key)];
 };
 
+/**
+ * Attribute names already converted: callers ask for a handful of names, millions of times.
+ * Bounded so a long-lived process (a Worker isolate) cannot grow it with page-supplied names.
+ */
+const camelCased = new Map<string, string>();
+const CAMEL_CACHE_LIMIT = 256;
+
 /** `aria-hidden` -> `ariaHidden`, `data-r-width` -> `dataRWidth`, `xml:lang` -> `xmlLang`. */
-const camelCaseAttribute = (key: string): string =>
-	key.replace(/[-:]([a-z])/g, (_, character: string) => character.toUpperCase());
+const camelCaseAttribute = (key: string): string => {
+	let camel = camelCased.get(key);
+	if (camel === undefined) {
+		camel = key.replace(/[-:]([a-z])/g, (_, character: string) => character.toUpperCase());
+		if (camelCased.size < CAMEL_CACHE_LIMIT) {
+			camelCased.set(key, camel);
+		}
+	}
+	return camel;
+};
 
 /** Reads a property as a finite number, tolerating the string form attributes arrive in. */
 export const numericProperty = (element: Element, key: string): number | undefined => {
