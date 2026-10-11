@@ -14,10 +14,15 @@ import { type TextBlock, ancestorsOf } from "./blocks";
 export interface QuantizedMatrix {
 	rows: number;
 	cols: number;
-	/** One scale per row. */
-	scale: number[];
-	/** Row-major int8 values, base64. */
+	/**
+	 * One scale per row: numbers, or base64 of 3 bytes per row, little-endian
+	 * `p = m * 16 + k`, decoding exactly to the decimal `m / 10^k` (k < 16, m < 2^20).
+	 */
+	scale: number[] | string;
+	/** Row-major values, base64: int8, or with `bits: 4` two int4 per byte (low nibble first). */
 	data: string;
+	/** Bits per value. Default 8. */
+	bits?: 4 | 8;
 }
 
 export interface NeuralModel {
@@ -38,15 +43,37 @@ interface Dense {
 	values: Float32Array;
 }
 
+const base64Bytes = (data: string): Uint8Array => Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
+
+const scalesOf = (matrix: QuantizedMatrix): number[] => {
+	if (typeof matrix.scale !== "string") {
+		return matrix.scale;
+	}
+	const bytes = base64Bytes(matrix.scale);
+	return Array.from({ length: bytes.length / 3 }, (_, row) => {
+		const packed = bytes[3 * row] | (bytes[3 * row + 1] << 8) | (bytes[3 * row + 2] << 16);
+		return (packed >> 4) / 10 ** (packed & 15);
+	});
+};
+
 const decode = (matrix: QuantizedMatrix): Dense => {
-	const bytes = Uint8Array.from(atob(matrix.data), (char) => char.charCodeAt(0));
+	const bytes = base64Bytes(matrix.data);
+	const scales = scalesOf(matrix);
+	const nibbles = matrix.bits === 4;
 	const values = new Float32Array(matrix.rows * matrix.cols);
 	for (let row = 0; row < matrix.rows; row++) {
-		const scale = matrix.scale[row];
+		const scale = scales[row];
 		for (let col = 0; col < matrix.cols; col++) {
 			const index = row * matrix.cols + col;
-			const byte = bytes[index];
-			values[index] = (byte > 127 ? byte - 256 : byte) * scale;
+			let value: number;
+			if (nibbles) {
+				const nibble = (bytes[index >> 1] >> ((index & 1) * 4)) & 15;
+				value = nibble > 7 ? nibble - 16 : nibble;
+			} else {
+				const byte = bytes[index];
+				value = byte > 127 ? byte - 256 : byte;
+			}
+			values[index] = value * scale;
 		}
 	}
 	return { rows: matrix.rows, cols: matrix.cols, values };
