@@ -62,7 +62,7 @@ export const htmlToMdastWithDefault = (
 
 	const [lang, hast] =
 		typeof htmlOrHast === "string"
-			? [defaultLang || getLangFromStr(htmlOrHast), parseHtml(htmlOrHast, { fragment: true })]
+			? [defaultLang || getLangFromStr(htmlOrHast), parseHtml(htmlOrHast)]
 			: [defaultLang || getLangFromHast(htmlOrHast), htmlOrHast];
 
 	const isOwned = typeof htmlOrHast === "string" || (options?.owned ?? false);

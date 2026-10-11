@@ -146,7 +146,7 @@ describe("agent mode on pages a site adapter claims", () => {
 
 describe("agentExtractor on a tree the caller owns", () => {
 	it("leaves the tree unchanged", () => {
-		const tree = parseHtml(page, { fragment: true });
+		const tree = parseHtml(page);
 		const before = JSON.stringify(tree);
 		htmlToMarkdown(tree, { baseUrl: "https://example.com/recipes/bread/1", extractors: agentExtractor });
 

@@ -1,6 +1,6 @@
 import type { Element, ElementContent, Root, Text } from "hast";
 import { h, s } from "hastscript";
-import { Parser } from "htmlparser2";
+import { Parser } from "../vendor/htmlparser2/Parser";
 
 /**
  * HTML → HAST with htmlparser2, as a faster stand-in for parse5 + hast-util-from-parse5.
@@ -15,6 +15,8 @@ import { Parser } from "htmlparser2";
  */
 
 const TRANSPARENT = new Set(["html", "head", "body"]);
+/** Table structure the parser ignores outside a table: a stray `<td>` leaves only its contents. */
+const TABLE_PARTS = new Set(["caption", "col", "colgroup", "tbody", "thead", "tfoot", "tr", "td", "th"]);
 const LEADING_NEWLINE = new Set(["pre", "textarea", "listing"]);
 const own = {}.hasOwnProperty;
 
@@ -122,11 +124,15 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 
 	/**
 	 * Tags that build no element: the document wrappers, a form inside a form (the parser ignores it
-	 * and its contents join the outer form) and anything past `maxDepth` (unwrapped, leaving a
-	 * newline for line-level elements).
+	 * and its contents join the outer form), table parts outside any table, and anything past
+	 * `maxDepth` (unwrapped, leaving a newline for line-level elements).
 	 */
 	const skipsTag = (name: string): boolean => {
-		if (TRANSPARENT.has(name) || (name === "form" && open.some((entry) => isOpen(entry, "form")))) {
+		if (
+			TRANSPARENT.has(name) ||
+			(name === "form" && open.some((entry) => isOpen(entry, "form"))) ||
+			(TABLE_PARTS.has(name) && !open.some((entry) => isOpen(entry, "table")))
+		) {
 			skip();
 			return true;
 		}
@@ -196,7 +202,7 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 				// `<?…>` is a bogus comment in HTML; only the doctype is dropped, as fragment parsing does.
 				if (name.toLowerCase() !== "!doctype") {
 					dropNewline = undefined;
-					(current().children as ElementContent[]).push({ type: "comment", value: data.slice(1) });
+					(current().children as ElementContent[]).push({ type: "comment", value: data });
 				}
 			},
 		},

@@ -1,6 +1,74 @@
 import { describe, expect, it } from "vitest";
 
-import { stripScriptBodies } from "./parse-html";
+import type { Nodes } from "hast";
+import { fromHtml } from "hast-util-from-html";
+import { MAX_ELEMENT_DEPTH, parseHtml, stripScriptBodies } from "./parse-html";
+
+/** The tree without source positions, which parse5 adds and the htmlparser2 builder does not. */
+const shape = (node: Nodes): unknown => {
+	// parse5 also marks every root (a template's content too) with its quirks mode; nothing reads it.
+	const {
+		position: _position,
+		children,
+		content,
+		...all
+	} = node as Nodes & {
+		children?: Nodes[];
+		content?: Nodes;
+		data?: unknown;
+	};
+	const { data: _data, ...rest } = all.type === "root" ? all : { ...all, data: undefined };
+	const kept = all.type === "root" ? rest : all;
+	return {
+		...kept,
+		...(children ? { children: children.map((child) => shape(child)) } : {}),
+		...(content ? { content: shape(content) } : {}),
+	};
+};
+
+/** parse5's fragment tree, what the conversion was built and trained on. */
+const reference = (html: string): unknown => shape(fromHtml(html, { fragment: true }));
+
+describe("parseHtml matches parse5 where conversion depends on it", () => {
+	const cases: Record<string, string> = {
+		"document wrappers vanish, head content stays":
+			"<!doctype html><html lang=en><head><title>T</title><meta name=a content=b></head><body class=x><p>Hi</p></body></html>",
+		"entities, attributes and class lists":
+			'<p class="a  b" data-x-y="1" aria-hidden="true">&amp; &lt;b&gt; &nbsp;&copy;</p><table><tr><td colspan="2"></td></tr></table>',
+		"table parts outside a table leave only their contents": "<div><tr><td>cell</td></tr></div>",
+		"CRLF and CR read as LF": "<p>one\r\ntwo\rthree</p>",
+		"the newline after <pre> is dropped": "<pre>\nfirst\n  second\n</pre><textarea>\nx</textarea>",
+		"rows directly in a table get a tbody": "<table>\n<tr><td>a</td></tr>\n<tr><td>b</td></tr>\n</table>",
+		"explicit sections keep their own tbody":
+			"<table><thead><tr><th>h</th></tr></thead><tbody><tr><td>a</td></tr></tbody></table>",
+		"template content stays out of the tree": "<div><template><p>inert</p></template><p>live</p></div>",
+		"a link inside a link closes the outer one": '<nav><a href="#">menu <a href="/t">Topics</a> more</a></nav>',
+		"a form inside a form is ignored": '<form action="/a"><input name=a><form action="/b"><input name=b></form></form>',
+		"implied end tags of p, li and options": "<p>one<p>two<ul><li>a<li>b</ul><select><option>x<option>y</select>",
+		"svg keeps its case-sensitive names":
+			'<svg viewBox="0 0 1 1"><linearGradient id=g></linearGradient><foreignObject><p>x</p></foreignObject></svg>',
+		"comments and processing instructions": '<p>a<!-- c -->b<?> c<?xml version="1.0"?></p>',
+		"void and self-closing elements": "<p>a<br>b<img src=x.png alt=y><div/>c</div></p>",
+		"script and style bodies are raw text": "<script>if (a < b) { x = '</p>' }</script><style>p > a {}</style>",
+	};
+	for (const [name, html] of Object.entries(cases)) {
+		it(name, () => {
+			expect(shape(parseHtml(html))).toEqual(reference(html));
+		});
+	}
+
+	it("unwraps elements nested past the depth limit, leaving newlines for line-level ones", () => {
+		const html = `${"<div>".repeat(MAX_ELEMENT_DEPTH + 3)}deep${"</div>".repeat(MAX_ELEMENT_DEPTH + 3)}`;
+		let node = parseHtml(html) as Nodes;
+		let depth = 0;
+		while ("children" in node && node.children[0]?.type === "element") {
+			node = node.children[0] as Nodes;
+			depth++;
+		}
+		expect(depth).toBe(MAX_ELEMENT_DEPTH);
+		expect(JSON.stringify(node)).toContain("deep");
+	});
+});
 
 describe("stripScriptBodies", () => {
 	it("empties script and style bodies and keeps the elements and their attributes", () => {
