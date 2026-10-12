@@ -1,10 +1,9 @@
 import type { Element } from "hast";
-import { toHtml } from "hast-util-to-html";
 import type { Handle } from "hast-util-to-mdast";
-import { MathMLToLaTeX } from "mathml-to-latex";
 import type { InlineMath, Math as MdMath } from "mdast-util-math";
 
 import { stringProperty } from "../utils/hast-fast";
+import { mathmlToLatex } from "./mathml-to-latex";
 
 /**
  * MathML's own annotation of the source the formula was written in.
@@ -33,7 +32,7 @@ const readAnnotation = (node: Element): string | undefined => {
 const isDisplayMath = (node: Element): boolean => stringProperty(node, "display") === "block";
 
 export const mathHandler: Handle = (state, node) => {
-	const latex = readAnnotation(node) ?? MathMLToLaTeX.convert(toHtml(node));
+	const latex = readAnnotation(node) ?? mathmlToLatex(node);
 
 	const result: InlineMath | MdMath = isDisplayMath(node)
 		? { type: "math", value: latex, meta: null }
