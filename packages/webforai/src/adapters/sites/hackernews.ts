@@ -11,10 +11,19 @@
  */
 
 import type { Element, ElementContent, Nodes as Hast, RootContent } from "hast";
-import { select, selectAll } from "hast-util-select";
 
 import { numericProperty, stringProperty } from "../../utils/hast-fast";
+import { compileSelector, selectAllWith, selectWith } from "../../utils/selector";
 import type { SiteAdapter } from "../types";
+
+/** The adapter's selectors, compiled once for the internal engine. */
+const IND_CELL = compileSelector("td.ind");
+const IMAGE = compileSelector("img");
+const TITLE_LINK = compileSelector(".titleline > a");
+const TOP_TEXT = compileSelector(".toptext");
+const COMMENT_ROWS = compileSelector("tr.comtr, tr.athing.comtr");
+const COMMENT_TEXT = compileSelector(".commtext");
+const AUTHOR = compileSelector(".hnuser");
 
 /** Deeper replies stop gaining a quote level: beyond this the output is unreadable. */
 const MAX_QUOTE_DEPTH = 6;
@@ -30,7 +39,7 @@ const element = (tagName: string, children: ElementContent[]): Element => ({
 
 /** Comment indent, read from the `indent` attribute with the spacer width as a fallback. */
 const commentDepth = (row: Element): number => {
-	const cell = select("td.ind", row);
+	const cell = selectWith(IND_CELL, row);
 	if (!cell) {
 		return 0;
 	}
@@ -41,7 +50,7 @@ const commentDepth = (row: Element): number => {
 	}
 
 	// Older markup only carries the spacer image, which is 40px per level.
-	const spacer = select("img", cell);
+	const spacer = selectWith(IMAGE, cell);
 	const width = spacer ? numericProperty(spacer, "width") : undefined;
 	return width === undefined ? 0 : Math.round(width / 40);
 };
@@ -63,7 +72,7 @@ const nest = (content: ElementContent[], depth: number): ElementContent => {
 const storyNodes = (root: Hast): ElementContent[] => {
 	const nodes: ElementContent[] = [];
 
-	const titleLink = select(".titleline > a", root);
+	const titleLink = selectWith(TITLE_LINK, root);
 	if (titleLink) {
 		nodes.push(element("h1", [...titleLink.children]));
 
@@ -74,7 +83,7 @@ const storyNodes = (root: Hast): ElementContent[] => {
 	}
 
 	// Ask HN and similar posts carry a body above the comments.
-	const topText = select(".toptext", root);
+	const topText = selectWith(TOP_TEXT, root);
 	if (topText) {
 		nodes.push(element("div", [...topText.children]));
 	}
@@ -85,13 +94,13 @@ const storyNodes = (root: Hast): ElementContent[] => {
 const commentNodes = (root: Hast): ElementContent[] => {
 	const nodes: ElementContent[] = [];
 
-	for (const row of selectAll("tr.comtr, tr.athing.comtr", root)) {
-		const body = select(".commtext", row);
+	for (const row of selectAllWith(COMMENT_ROWS, root)) {
+		const body = selectWith(COMMENT_TEXT, row);
 		if (!body) {
 			continue; // collapsed or flagged
 		}
 
-		const author = select(".hnuser", row);
+		const author = selectWith(AUTHOR, row);
 		const header = author ? [element("strong", [...author.children])] : [];
 
 		const content: ElementContent[] = [

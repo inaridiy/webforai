@@ -8,7 +8,7 @@
 
 import type { Nodes as Hast } from "hast";
 
-import { defineSelectorAdapter } from "../registry";
+import { defineBuiltinSelectorAdapter } from "../registry";
 import type { SelectorAdapterSpec, SiteAdapter } from "../types";
 
 /** Exact line match against `signature.meta` (`name=content\n...`), avoiding prefix/substring collisions. */
@@ -316,7 +316,7 @@ const SPECS: SelectorAdapterSpec[] = [
 	},
 ];
 
-export const DECLARATIVE_ADAPTERS: SiteAdapter[] = SPECS.map(defineSelectorAdapter);
+export const DECLARATIVE_ADAPTERS: SiteAdapter[] = SPECS.map(defineBuiltinSelectorAdapter);
 
 /** Exposed for tests and for callers that want to reference one adapter by name. */
 export const declarativeAdapterById = (id: string): SiteAdapter | undefined =>
