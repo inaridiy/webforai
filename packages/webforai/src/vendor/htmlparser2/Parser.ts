@@ -1,5 +1,6 @@
 // Vendored from htmlparser2 10.1.0 (MIT, see THIRD_PARTY_NOTICES.md): https://github.com/fb55/htmlparser2/blob/master/src/Parser.ts
-// Unmodified except this header and the import path below. The package entry point pulls in domutils,
+// Modified: this header, the import path below, and the `acceptsEndTag` handler hook (marked "webforai").
+// Vendored rather than imported because the package entry point pulls in domutils,
 // dom-serializer and a second copy of entities (about 75 KB minified) that bundlers do not drop.
 import Tokenizer, { type Callbacks, QuoteType } from "./Tokenizer";
 import { fromCodePoint } from "entities/decode";
@@ -159,6 +160,13 @@ export interface ParserOptions {
 }
 
 export interface Handler {
+    /**
+     * webforai: called before an end tag closes the element at `pos` of `stack` (innermost first)
+     * and everything above it; returning false ignores the end tag, as the HTML spec does when a
+     * scope boundary lies in between.
+     */
+    acceptsEndTag(name: string, stack: readonly string[], pos: number): boolean;
+
     onparserinit(parser: Parser): void;
 
     /**
@@ -359,7 +367,8 @@ export class Parser implements Callbacks {
 
         if (!this.isVoidElement(name)) {
             const pos = this.stack.indexOf(name);
-            if (pos !== -1) {
+            // webforai: let the handler refuse an end tag whose element is out of scope.
+            if (pos !== -1 && this.cbs.acceptsEndTag?.(name, this.stack, pos) !== false) {
                 for (let index = 0; index <= pos; index++) {
                     const element = this.stack.shift()!;
                     // We know the stack has sufficient elements.

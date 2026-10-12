@@ -43,6 +43,12 @@ describe("parseHtml matches parse5 where conversion depends on it", () => {
 			"<table><thead><tr><th>h</th></tr></thead><tbody><tr><td>a</td></tr></tbody></table>",
 		"template content stays out of the tree": "<div><template><p>inert</p></template><p>live</p></div>",
 		"a link inside a link closes the outer one": '<nav><a href="#">menu <a href="/t">Topics</a> more</a></nav>',
+		"a dd or dt closes the open one past an unclosed p": "<dl><dt>a<dd><p>one<dd><p>two<dt>b<dd><p>three</dl>",
+		"an li closes the open one past an unclosed p":
+			"<ul><li><p>one<li><p>two</ul><ol><li><blockquote><li>nested</blockquote></ol>",
+		"a cell or row closes the open one past unclosed content": "<table><tr><td><p>a<td><div>b<tr><td><span>c</table>",
+		"block tags close an open p in button scope": "<p><span>a<div>b</div><p><span>c<h2>d</h2>",
+		"a nobr inside a nobr closes the outer one": "<code><nobr>a<nobr></nobr>b</nobr></code>",
 		"a form inside a form is ignored": '<form action="/a"><input name=a><form action="/b"><input name=b></form></form>',
 		"implied end tags of p, li and options": "<p>one<p>two<ul><li>a<li>b</ul><select><option>x<option>y</select>",
 		"svg keeps its case-sensitive names":

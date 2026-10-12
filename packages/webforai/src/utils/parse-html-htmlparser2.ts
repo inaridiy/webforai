@@ -9,9 +9,12 @@ import { Parser } from "../vendor/htmlparser2/Parser";
  * `head` and `body` vanish, their contents stay in place), element properties built by the same
  * hastscript calls (`h` for HTML, `s` inside SVG), CR and CRLF read as LF, adjacent text merged into one node, the newline
  * right after `<pre>`/`<textarea>`/`<listing>` dropped, bounded nesting (elements deeper than
- * `maxDepth` are unwrapped, line-level ones leaving a newline), and the implied `tbody` parse5
- * puts around rows written directly in a `table`. htmlparser2 is still not a spec parser: there is
- * no foster parenting and no adoption agency, so badly nested markup can produce other trees.
+ * `maxDepth` are unwrapped, line-level ones leaving a newline), the implied `tbody` parse5 puts
+ * around rows written directly in a `table`, and the implied end tags the spec generates beyond the
+ * innermost element (a new `li`, `dd`, `td` or `tr` closes the open one past an unclosed `p`; block
+ * tags close an open `p`; links and `nobr` do not nest). Not reproduced: foster parenting and the
+ * adoption agency's reopening of formatting elements (`<p><b>x<div>y` leaves `y` outside the `b`).
+ * The tests compare trees with parse5 case by case.
  */
 
 const TRANSPARENT = new Set(["html", "head", "body"]);
@@ -23,32 +26,76 @@ const own = {}.hasOwnProperty;
 type Parent = Root | Element;
 
 /**
- * Wraps rows written directly in a table in a `tbody`, as the HTML parser does: a run starts at a
- * `tr` and continues over rows, whitespace and comments until another element.
+ * Wraps runs of `kinds` children of `parent` in a new `wrapper` element, as the HTML parser does for
+ * rows directly in a table (`tbody`) and cells directly in a table or section (`tr`): a run starts
+ * at one of `kinds` and continues over them, whitespace and comments until another element.
  */
-const insertImpliedTbody = (table: Element): void => {
-	const children = table.children;
-	if (!children.some((child) => child.type === "element" && child.tagName === "tr")) {
+const wrapRuns = (parent: Element, kinds: Set<string>, wrapper: string): void => {
+	const children = parent.children;
+	if (!children.some((child) => child.type === "element" && kinds.has(child.tagName))) {
 		return;
 	}
 	const result: ElementContent[] = [];
-	let body: Element | undefined;
+	let run: Element | undefined;
 	for (const child of children) {
-		const row = child.type === "element" && child.tagName === "tr";
+		const member = child.type === "element" && kinds.has(child.tagName);
 		const filler = child.type === "comment" || (child.type === "text" && child.value.trim() === "");
-		if (row && !body) {
-			body = h("tbody") as Element;
-			result.push(body);
+		if (member && !run) {
+			run = h(wrapper) as Element;
+			result.push(run);
 		}
-		if (body && (row || filler)) {
-			body.children.push(child);
+		if (run && (member || filler)) {
+			run.children.push(child);
 			continue;
 		}
-		body = undefined;
+		run = undefined;
 		result.push(child);
 	}
-	table.children = result;
+	parent.children = result;
 };
+
+const CELLS = new Set(["td", "th"]);
+const ROWS = new Set(["tr"]);
+const SECTIONS = new Set(["tbody", "thead", "tfoot"]);
+/** Void in the HTML spec but not to htmlparser2, which would make them swallow what follows. */
+const EXTRA_VOID = new Set(["bgsound", "image"]);
+/** Where a `form` start tag inserts an empty form and continues in the table. */
+const TABLE_CONTEXT = new Set(["table", "tbody", "thead", "tfoot", "tr"]);
+/** For a table-structure start tag, the open elements it belongs in ("clear the stack back to a table context"). */
+const TABLE_CONTEXT_FOR: Record<string, Set<string>> = {
+	tr: new Set(["tbody", "thead", "tfoot", "table"]),
+	td: new Set(["tr", "tbody", "thead", "tfoot", "table"]),
+	th: new Set(["tr", "tbody", "thead", "tfoot", "table"]),
+	tbody: new Set(["table"]),
+	thead: new Set(["table"]),
+	tfoot: new Set(["table"]),
+	caption: new Set(["table"]),
+	colgroup: new Set(["table"]),
+	col: new Set(["colgroup", "table"]),
+};
+const CELL_BOUNDARY = new Set(["td", "th", "caption", "template", "html"]);
+
+/** Start tags a table context takes as its own; anything else there is foster-parented before the table. */
+const TABLE_CONTENT = new Set([
+	"caption",
+	"col",
+	"colgroup",
+	"tbody",
+	"thead",
+	"tfoot",
+	"tr",
+	"td",
+	"th",
+	"table",
+	"form",
+	"input",
+	"script",
+	"style",
+	"template",
+]);
+
+/** A `table` start tag inside one of these nests; anywhere else in a table it closes the open table. */
+const NESTED_TABLE_SCOPE = new Set(["td", "th", "caption", "template", "html"]);
 
 /** An element as hast-util-from-parse5 builds it; a template's children go to its inert `content`. */
 const buildElement = (name: string, attributes: Record<string, string>, inSvg: boolean): Element => {
@@ -75,8 +122,76 @@ const appendText = (parent: Parent, value: string): void => {
 	}
 };
 
-/** Elements that bound the search for an open `a`, as markers do in the spec's active formatting list. */
-const LINK_SCOPE = new Set(["td", "th", "caption", "table", "template", "object", "applet", "marquee", "button"]);
+/** Elements that end the default scope of the spec's tree construction. */
+const DEFAULT_SCOPE = ["applet", "caption", "html", "table", "td", "th", "marquee", "object", "template"];
+const BUTTON_SCOPE = new Set([...DEFAULT_SCOPE, "button"]);
+const TABLE_SCOPE = new Set(["html", "table", "template"]);
+const LINK_SCOPE = new Set([...DEFAULT_SCOPE, "button"]);
+
+/** The spec's "special" elements; a search for an open list item stops at any but address, div and p. */
+const LIST_ITEM_SCOPE = new Set(
+	"applet area article aside base basefont bgsound blockquote body br button caption center col colgroup dd details dir dl dt embed fieldset figcaption figure footer form frame frameset h1 h2 h3 h4 h5 h6 head header hgroup hr html iframe img input keygen li link listing main marquee menu meta nav noembed noframes noscript object ol param plaintext pre script search section select source style summary table tbody td template textarea tfoot th thead title tr track ul wbr xmp".split(
+		" ",
+	),
+);
+
+/** Start tags that close an open `p` in button scope. */
+const CLOSES_P = new Set(
+	"address article aside blockquote center details dialog dir div dl dd dt fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hgroup hr li listing main menu nav ol p plaintext pre search section summary table ul xmp".split(
+		" ",
+	),
+);
+const HEADINGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
+const P = new Set(["p"]);
+const TABLES = new Set(["table"]);
+
+/**
+ * What a start tag closes before it opens, where htmlparser2 (which closes only the innermost
+ * element) and the spec differ: `[elements it closes, elements that stop the search]`, in order.
+ */
+const CLOSES: Record<string, [Set<string>, Set<string>][]> = {
+	a: [[new Set(["a"]), LINK_SCOPE]],
+	nobr: [[new Set(["nobr"]), new Set(DEFAULT_SCOPE)]],
+	li: [[new Set(["li"]), LIST_ITEM_SCOPE]],
+	dd: [[new Set(["dd", "dt"]), LIST_ITEM_SCOPE]],
+	dt: [[new Set(["dd", "dt"]), LIST_ITEM_SCOPE]],
+	td: [[new Set(["td", "th"]), TABLE_SCOPE]],
+	th: [[new Set(["td", "th"]), TABLE_SCOPE]],
+	tr: [[new Set(["tr"]), TABLE_SCOPE]],
+	tbody: [[new Set(["tbody", "thead", "tfoot"]), TABLE_SCOPE]],
+	thead: [[new Set(["tbody", "thead", "tfoot"]), TABLE_SCOPE]],
+	tfoot: [[new Set(["tbody", "thead", "tfoot"]), TABLE_SCOPE]],
+};
+
+/** Elements whose end tag is closed through the adoption agency in the spec. */
+const FORMATTING = new Set("a b big code em font i nobr s small strike strong tt u".split(" "));
+const TABLE_PARTS_END = new Set(["caption", "tbody", "thead", "tfoot", "tr", "td", "th"]);
+const DEFAULT_SCOPE_SET = new Set(DEFAULT_SCOPE);
+const SPECIAL = new Set([...LIST_ITEM_SCOPE, "address", "div", "p"]);
+
+/**
+ * Whether an end tag closes its element at `pos` of htmlparser2's stack (innermost first), or the
+ * spec ignores it because a boundary lies in between: htmlparser2 alone would close everything up
+ * to any matching element, so a stray `</div>` inside a cell would close the whole layout table.
+ */
+const acceptsEndTag = (name: string, stack: readonly string[], pos: number): boolean => {
+	const between = stack.slice(0, pos);
+	if (name === "table") {
+		return !between.some((tag) => tag === "template" || tag === "html");
+	}
+	if (TABLE_PARTS_END.has(name)) {
+		return !between.some((tag) => TABLE_SCOPE.has(tag));
+	}
+	if (FORMATTING.has(name)) {
+		return !between.some((tag) => DEFAULT_SCOPE_SET.has(tag));
+	}
+	if (SPECIAL.has(name)) {
+		const boundaries = name === "p" ? BUTTON_SCOPE : DEFAULT_SCOPE_SET;
+		return !between.some((tag) => boundaries.has(tag) || (name === "li" && (tag === "ul" || tag === "ol")));
+	}
+	// Any other end tag closes only past non-special elements.
+	return !between.some((tag) => SPECIAL.has(tag));
+};
 
 interface OpenTag {
 	/** The element built for this tag; undefined for tags that build nothing (transparent, too deep, nested form). */
@@ -97,6 +212,7 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 	let svg = false;
 	let dropNewline: Element | undefined;
 	const tables: Element[] = [];
+	const sections: Element[] = [];
 
 	const current = (): Parent => parents[parents.length - 1] as Parent;
 	const skip = (line = false): void => {
@@ -105,20 +221,95 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 	const isOpen = (entry: OpenTag, tagName: string): boolean =>
 		!entry.detached && entry.node !== undefined && entry.node.tagName === tagName;
 
-	/** `<a>` inside an open `<a>`: the parser closes the outer link first, so links never nest. */
-	const closeOpenLink = (): void => {
+	/** In table context (inside a table but not a cell), where foster-parented content goes: before the table. */
+	const fosterSlot = (): { parent: Parent; table: Element } | undefined => {
+		const node = current();
+		if (node.type !== "element" || !TABLE_CONTEXT.has(node.tagName)) {
+			return undefined;
+		}
+		for (let index = parents.length - 1; index > 0; index--) {
+			const candidate = parents[index] as Parent;
+			if (candidate.type === "element" && candidate.tagName === "table") {
+				return { parent: parents[index - 1] as Parent, table: candidate };
+			}
+		}
+		return undefined;
+	};
+
+	/** Inserts `node` before the table it would otherwise have landed in, merging text as the parser does. */
+	const insertBeforeTable = (slot: { parent: Parent; table: Element }, node: ElementContent): void => {
+		const siblings = slot.parent.children as ElementContent[];
+		const at = siblings.lastIndexOf(slot.table);
+		const previous = siblings[at - 1];
+		if (node.type === "text" && previous?.type === "text") {
+			previous.value += node.value;
+			return;
+		}
+		siblings.splice(at, 0, node);
+	};
+
+	/**
+	 * The index in `open` of the nearest live element named in `targets`, or undefined when one of
+	 * `boundaries` comes first.
+	 */
+	const findOpen = (targets: Set<string>, boundaries: Set<string>): number | undefined => {
 		for (let index = open.length - 1; index >= 0; index--) {
-			const entry = open[index] as OpenTag;
-			if (entry.node && !entry.detached && LINK_SCOPE.has(entry.node.tagName)) {
-				return;
+			const tagName = (open[index] as OpenTag).detached ? undefined : (open[index] as OpenTag).node?.tagName;
+			if (tagName && targets.has(tagName)) {
+				return index;
 			}
-			if (isOpen(entry, "a")) {
-				parents.length = parents.lastIndexOf(entry.target as Parent);
-				for (let above = index; above < open.length; above++) {
-					(open[above] as OpenTag).detached = true;
-				}
-				return;
+			if (tagName && boundaries.has(tagName)) {
+				return undefined;
 			}
+		}
+		return undefined;
+	};
+
+	/** Closes everything opened after `open[index]`, and that element too when `inclusive`. Their end tags then change nothing. */
+	const closeFrom = (index: number, inclusive: boolean): void => {
+		const at = parents.lastIndexOf((open[index] as OpenTag).target as Parent);
+		parents.length = inclusive ? at : at + 1;
+		for (let above = inclusive ? index : index + 1; above < open.length; above++) {
+			(open[above] as OpenTag).detached = true;
+		}
+	};
+
+	/** Closes the nearest open element named in `targets` and everything inside it, unless a boundary comes first. */
+	const closeNearest = (targets: Set<string>, boundaries: Set<string>): void => {
+		const index = findOpen(targets, boundaries);
+		if (index !== undefined) {
+			closeFrom(index, true);
+		}
+	};
+
+	/**
+	 * A table-structure tag inside a table (not inside one of its cells) first closes whatever is
+	 * open above its table context, such as foster-parented inline elements: `<table><span><tr>`
+	 * puts the row in the table, not in the span.
+	 */
+	const clearToTableContext = (name: string): void => {
+		const context = TABLE_CONTEXT_FOR[name];
+		const index = context ? findOpen(context, CELL_BOUNDARY) : undefined;
+		if (index !== undefined) {
+			closeFrom(index, false);
+		}
+	};
+
+	/** The implied end tags a start tag triggers in the spec (an `<a>` in an `<a>`, a `<dd>` past an open `<p>`, …). */
+	const closeImplied = (name: string): void => {
+		clearToTableContext(name);
+		for (const [targets, boundaries] of CLOSES[name] ?? []) {
+			closeNearest(targets, boundaries);
+		}
+		if (CLOSES_P.has(name)) {
+			closeNearest(P, BUTTON_SCOPE);
+		}
+		if (name === "table") {
+			closeNearest(TABLES, NESTED_TABLE_SCOPE);
+		}
+		const top = parents[parents.length - 1];
+		if (HEADINGS.has(name) && top?.type === "element" && HEADINGS.has(top.tagName)) {
+			closeNearest(HEADINGS, BUTTON_SCOPE);
 		}
 	};
 
@@ -149,20 +340,38 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 
 	const parser = new Parser(
 		{
-			onopentag(name, attributes) {
+			acceptsEndTag,
+			onopentag(rawName, attributes) {
 				dropNewline = undefined;
+				// `<image>` is an alias of `<img>` in HTML, but a real element inside SVG.
+				const name = rawName === "image" && !svg ? "img" : rawName;
 				if (skipsTag(name)) {
 					return;
 				}
-				if (name === "a") {
-					closeOpenLink();
-				}
+				closeImplied(name);
 				const inSvg = svg || name === "svg";
 				const element = buildElement(name, attributes, inSvg);
-				(current().children as ElementContent[]).push(element);
+				const parent = current();
+				const foster = TABLE_CONTENT.has(name) ? undefined : fosterSlot();
+				if (foster) {
+					insertBeforeTable(foster, element);
+				} else {
+					(parent.children as ElementContent[]).push(element);
+				}
+				// Void to the spec, or a form in table context (inserted empty): nothing goes inside, and
+				// the end tag htmlparser2 reports later changes nothing.
+				const empty =
+					(EXTRA_VOID.has(rawName) && !svg) ||
+					(name === "form" && parent.type === "element" && TABLE_CONTEXT.has(parent.tagName));
+				if (empty) {
+					open.push({ node: element, target: element, svg, line: false, detached: true });
+					return;
+				}
 				const target = element.content ?? element;
 				if (name === "table") {
 					tables.push(element);
+				} else if (SECTIONS.has(name)) {
+					sections.push(element);
 				}
 				open.push({ node: element, target, svg, line: false, detached: false });
 				parents.push(target);
@@ -177,7 +386,14 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 					value = value.slice(1);
 				}
 				dropNewline = undefined;
-				if (value) {
+				if (!value) {
+					return;
+				}
+				// Text in table context: whitespace stays, anything else is foster-parented before the table.
+				const foster = value.trim() === "" ? undefined : fosterSlot();
+				if (foster) {
+					insertBeforeTable(foster, { type: "text", value });
+				} else {
 					appendText(current(), value);
 				}
 			},
@@ -211,8 +427,12 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 	// The HTML input stream normalizes newlines before tokenizing; parse5 does, htmlparser2 does not.
 	parser.write(source.includes("\r") ? source.replace(/\r\n?/g, "\n") : source);
 	parser.end();
+	for (const section of sections) {
+		wrapRuns(section, CELLS, "tr");
+	}
 	for (const table of tables) {
-		insertImpliedTbody(table);
+		wrapRuns(table, CELLS, "tr");
+		wrapRuns(table, ROWS, "tbody");
 	}
 	return root;
 };
