@@ -42,19 +42,26 @@ type Extractor = (params: ExtractParams) => Hast;
 ### Default Extractor
 
 The default, `autoExtractor`, first tries the **site adapters** (GitHub, Wikipedia, YouTube,
-Hacker News, documentation generators, …). For every other page it runs `kiwameExtractor` — kiwame (極め, an appraiser's verdict), a learned
+Hacker News, Amazon product pages, MDN, Stack Overflow, Discourse, documentation generators, …).
+An adapter claims a page by its host or, on another host, by the platform's HTML (a self-hosted
+Discourse or Mastodon, a Starlight or Mintlify site); if it declines the page or returns under 40
+characters, the next matching adapter is tried, then generic extraction. For every other page it runs `kiwameExtractor` — kiwame (極め, an appraiser's verdict), a learned
 block classifier:
 
 1. The page is split into **text blocks** — runs of inline content inside one block-level element.
 2. Each block gets cheap features: its text statistics and those of its neighbours, where it sits
    in the document, class and role hints, where it sits relative to the block that repeats the
    page's title, and what the heuristic `takumiExtractor` (Readability-style container scoring)
-   would keep.
+   would keep. Page-level signals come from the HTML alone: the page's structured data (JSON-LD,
+   `og:type`, the meta description, breadcrumbs, a price), where its links point, elements the
+   page's own `<style>` rules hide, text the page repeats (a mobile and a desktop copy, carousel
+   clones) and image sizes.
 3. A small **gradient-boosted tree model**, plus a second stage that looks at its neighbours'
    scores and at where each score sits within the page, estimates the probability that each block
    is main content. A small **sequence model** reads the same blocks in page order — their
    features, hashed words and character pairs, and the tag and class names around them — and its
-   estimate is averaged with the trees'.
+   estimate is averaged with the trees'. It also pools over the DOM containers and the groups of
+   repeated siblings each block sits in.
 4. The tree is pruned to the kept blocks, keeping the original structure, so headings, lists,
    tables and code convert as before. Link-only blocks the models chose to keep (a grid of product
    cards, a list of results) survive the final clean-up; a trailing "Related articles" rail or
@@ -66,8 +73,10 @@ sits in hidden segments at the end of the document; it is moved to the placehold
 as the page's own script would do in a browser. A forum thread shipped only inside `<noscript>`
 for crawlers (Discourse, Flarum) is read as the page's content.
 
-Both models ship as plain TypeScript (no WASM, no runtime dependency; about 220 KB of weights,
-the sequence model as int8), so they run anywhere the library does. See [Benchmarks](/benchmarks) for how the output compares with other tools. The heuristic extractor is still available
+Both models ship as plain TypeScript (no WASM, no runtime dependency; about 265 KB of weights,
+the trees packed and the sequence model's matrices as int8 and int4), so they run anywhere the
+library does. `webforai/lite` leaves the sequence model out for a smaller bundle
+([Embedding](/embedding#bundle-size)). See [Benchmarks](/benchmarks) for how the output compares with other tools. The heuristic extractor is still available
 as `takumiExtractor` (CLI: `--extractor takumi`), and it is what `kiwameExtractor` falls back to
 if the model keeps nothing.
 
@@ -121,7 +130,7 @@ page's other links, grouped by what they are for:
 Share buttons, ads, sign-up boxes and legal links are left out, each link is listed once (under its
 most specific role), and empty groups are omitted. The roles come from small per-role models over
 kiwame's block features plus class, `aria-label` and `rel` hints and where each block sits relative
-to the main content (about 130 KB of weights, loaded only when you import `agentExtractor`).
+to the main content (about 50 KB of weights, loaded only when you import `agentExtractor`).
 On a page a site adapter claims (WordPress, for one), the adapter's output is the content and the
 link sections are still built from the whole page. `commentsExtractor`
 (preset `comments`) is the same without the links: the main content, then the reader comments.
