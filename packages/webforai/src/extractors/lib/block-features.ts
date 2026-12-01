@@ -16,6 +16,13 @@ import { CONTENT_ROLES, REGEXPS, UNLIKELY_ROLES } from "./constants";
 import { findLandmarkChrome, unlikelyTier } from "./sanitize";
 import { buildScoringContext, scoreCandidates } from "./score";
 import { TITLE_FEATURE_NAMES, titleFeatures } from "./title-anchor";
+import {
+	type PageSignals,
+	V4_EXTRA_FEATURE_COUNT,
+	V4_EXTRA_FEATURE_NAMES,
+	extractPageSignals,
+	v4BlockFeatures,
+} from "./v4-signals";
 
 /** Feature names, in vector order. The generated model refers to features by position. */
 export const FEATURE_NAMES = [
@@ -77,6 +84,7 @@ export const FEATURE_NAMES = [
 	"inTopSibling",
 	"takumi_kept",
 	...TITLE_FEATURE_NAMES,
+	...V4_EXTRA_FEATURE_NAMES,
 ] as const;
 
 export const FEATURE_COUNT = FEATURE_NAMES.length;
@@ -179,6 +187,8 @@ export interface BlockFeatureInput {
 	takumiKept?: Set<Element>;
 	/** The page title (`pageTitle`, read before invisible content is stripped). */
 	title?: string;
+	/** Page-level metadata, JSON-LD and `<style>` signals (`extractPageSignals`, read before stripping). */
+	signals?: PageSignals;
 }
 
 /** Sequential writer for one feature row. */
@@ -391,6 +401,7 @@ export const blockFeatures = ({
 	lang,
 	takumiKept,
 	title,
+	signals,
 }: BlockFeatureInput): Float32Array => {
 	const count = blocks.length;
 	const out = new Float32Array(count * FEATURE_COUNT);
@@ -409,6 +420,7 @@ export const blockFeatures = ({
 	const totalChars = textLen.reduce((sum, length) => sum + length, 0) || 1;
 	let charsBefore = 0;
 	const anchored = titleFeatures(blocks, title ?? "", collector);
+	const v4 = v4BlockFeatures(blocks, signals ?? extractPageSignals(root), collector);
 
 	for (let index = 0; index < count; index++) {
 		const block = blocks[index];
@@ -433,6 +445,9 @@ export const blockFeatures = ({
 		row.flag(takumiKept?.has(block.owner));
 		for (let k = 0; k < TITLE_FEATURE_NAMES.length; k++) {
 			row.push(anchored[index * TITLE_FEATURE_NAMES.length + k]);
+		}
+		for (let k = 0; k < V4_EXTRA_FEATURE_COUNT; k++) {
+			row.push(v4[index * V4_EXTRA_FEATURE_COUNT + k]);
 		}
 	}
 

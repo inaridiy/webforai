@@ -32,6 +32,7 @@ import { REFERENCE_HEADING, cleanContent, stripNonContent } from "../lib/sanitiz
 import { takumiSelection } from "../lib/takumi-signal";
 import { TERMINATOR_TAIL_FRACTION, isTerminator, truncateTrailingBoilerplate } from "../lib/terminators";
 import { pageTitle } from "../lib/title-anchor";
+import { extractPageSignals } from "../lib/v4-signals";
 import type { ExtractParams, ExtractionReport, Extractor } from "../types";
 import { takumiExtractor } from "./takumi";
 
@@ -437,7 +438,7 @@ const liftCollapsed = (
 };
 
 /** Weight of the sequence model when averaged with the GBDT, chosen with the threshold. */
-export const NEURAL_WEIGHT = 0.6;
+export const NEURAL_WEIGHT = 0.85;
 
 const blend = (
 	blocks: TextBlock[],
@@ -484,6 +485,45 @@ const scoreTwoStage = (
 	return scoreBlocks(stackedFeatures(blocks, features, scored), blocks.length, stackModel, STACKED_FEATURE_COUNT);
 };
 
+const enclosingFigure = (frame: BlockFrame | undefined): Element | undefined => {
+	for (let current = frame; current; current = current.parent) {
+		if (current.element.tagName === "figure") {
+			return current.element;
+		}
+	}
+	return undefined;
+};
+
+/** Keeps captions (`<figcaption>` or short `<p>`) inside a `<figure>` that holds a kept block. */
+const keepFigureCaptions = (kept: Set<Element>, blocks: TextBlock[]): void => {
+	const keptFigures = new Set<Element>();
+	for (const block of blocks) {
+		if (!kept.has(block.owner)) {
+			continue;
+		}
+		const fig = enclosingFigure(block.frame);
+		if (fig) {
+			keptFigures.add(fig);
+		}
+	}
+	if (keptFigures.size === 0) {
+		return;
+	}
+	for (const block of blocks) {
+		if (kept.has(block.owner)) {
+			continue;
+		}
+		const tag = block.owner.tagName;
+		if (tag !== "figcaption" && tag !== "p") {
+			continue;
+		}
+		const fig = enclosingFigure(block.frame);
+		if (fig && keptFigures.has(fig) && (block.text.length === 0 || block.linkChars < block.text.length * 0.7)) {
+			kept.add(block.owner);
+		}
+	}
+};
+
 const applyKeepRules = (
 	kept: Set<Element>,
 	blocks: TextBlock[],
@@ -495,16 +535,41 @@ const applyKeepRules = (
 	}
 	keepCodeInContent(kept, blocks, probabilities);
 	keepDefinitionTerms(kept, blocks);
+	keepFigureCaptions(kept, blocks);
 	keepSectionHeadings(kept, blocks);
 	keepAuthoredLists(kept, blocks);
 	completeTables(kept, blocks);
 };
 
+const inAsideOrNav = (block: TextBlock): boolean => {
+	for (let frame: BlockFrame | undefined = block.frame; frame; frame = frame.parent) {
+		const tag = frame.element.tagName;
+		if (tag === "aside" || tag === "nav") {
+			return true;
+		}
+	}
+	return false;
+};
+
+const isDroppedTailTerminator = (blocks: TextBlock[], idx: number, kept: Set<Element>): boolean => {
+	const block = blocks[idx];
+	if (isTerminator(block.owner.tagName, block.text, true)) {
+		return true;
+	}
+	return (
+		/^h[1-6]$/.test(block.owner.tagName) &&
+		!inAsideOrNav(block) &&
+		isTerminator(block.owner.tagName, block.text, false) &&
+		idx + 1 < blocks.length &&
+		!kept.has(blocks[idx + 1].owner)
+	);
+};
+
 /**
  * Page-end wording the models dropped ("Powered by …", "Was this page helpful?") still ends the
- * content: kept blocks after the first one in the tail of the kept text are dropped too. The cut
- * after pruning only sees terminators that survived it. Dropped "Related posts" or "Comments"
- * headings do not count: inline boxes and sidebars carry them in the middle of an article.
+ * content: kept blocks after the first one in the tail of the kept text are dropped too. Dropped
+ * tail section headings ("Related articles", "Comments") outside `<aside>`/`<nav>` also cut when
+ * they sit past the tail boundary and are followed by dropped items.
  */
 const cutAtDroppedTerminator = (kept: Set<Element>, blocks: TextBlock[], enabled: boolean): void => {
 	if (!enabled) {
@@ -518,10 +583,13 @@ const cutAtDroppedTerminator = (kept: Set<Element>, blocks: TextBlock[], enabled
 	}
 	const tailStart = total * TERMINATOR_TAIL_FRACTION;
 	let passed = 0;
-	for (const block of blocks) {
+	for (let idx = 0; idx < blocks.length; idx++) {
+		const block = blocks[idx];
 		if (kept.has(block.owner)) {
 			passed += block.text.length;
-		} else if (passed > 0 && passed >= tailStart && isTerminator(block.owner.tagName, block.text, true)) {
+			continue;
+		}
+		if (passed > 0 && passed >= tailStart && isDroppedTailTerminator(blocks, idx, kept)) {
 			for (const later of blocks) {
 				if (later.index > block.index) {
 					kept.delete(later.owner);
@@ -581,6 +649,7 @@ export const createKiwameExtractor = (options: KiwameExtractorOptions = {}): Ext
 
 		const { hast, lang, owned } = params;
 		const title = pageTitle(hast);
+		const signals = extractPageSignals(hast, params.url);
 		const body = owned ? findBody(hast) : cloneHast(findBody(hast));
 		stripNonContent(body);
 
@@ -591,7 +660,7 @@ export const createKiwameExtractor = (options: KiwameExtractorOptions = {}): Ext
 
 		const collector = new MetricsCollector();
 		const takumiKept = takumiSelection(body, lang, params.url);
-		const features = blockFeatures({ root: body, blocks, collector, lang, takumiKept, title });
+		const features = blockFeatures({ root: body, blocks, collector, lang, takumiKept, title, signals });
 		const scored =
 			options.probabilities?.(blocks) ??
 			blend(blocks, features, scoreTwoStage(blocks, features, model, stage2), neural, neuralWeight);

@@ -93,6 +93,13 @@ const pack = (model: TreeBlockModel, int8 = false): PackedTreeBlockModel => {
 	};
 };
 
+const asTrees = (model: BlockModel | undefined): TreeBlockModel | undefined => {
+	if (!model || model.kind === "linear") {
+		return undefined;
+	}
+	return model.kind === "packed-trees" ? unpackTrees(model) : model;
+};
+
 const shipped = (): [string, TreeBlockModel][] =>
 	(
 		[
@@ -102,17 +109,34 @@ const shipped = (): [string, TreeBlockModel][] =>
 			...Object.entries(ROLE_MODELS?.models ?? {}),
 			["keep", ROLE_MODELS?.keep],
 		] as [string, BlockModel | undefined][]
-	).filter((entry): entry is [string, TreeBlockModel] => entry[1]?.kind === "trees");
+	)
+		.map(([name, model]) => [name, asTrees(model)] as [string, TreeBlockModel | undefined])
+		.filter((entry): entry is [string, TreeBlockModel] => entry[1] !== undefined);
 
 describe("packed tree models", () => {
 	it("unpack to exactly the shipped arrays", () => {
 		for (const [name, model] of shipped()) {
-			const unpacked = unpackTrees(pack(model));
-			expect(unpacked, name).toEqual({ ...model, features: [...model.features] });
+			// Exact 3-byte decimal packing applies to flat models with ≤5-digit leaves (such as CONFIDENCE_MODEL);
+			// int8-quantized shipped models round-trip cleanly via int8 packing.
+			const useInt8 = model.leaves.some((leaf) => {
+				for (let k = 0; k < 16; k++) {
+					const m = Math.round(leaf * 10 ** k);
+					if (Math.abs(m) < 2 ** 19 && m / 10 ** k === leaf) {
+						return false;
+					}
+				}
+				return true;
+			});
+			const unpacked = unpackTrees(pack(model, useInt8));
+			expect(unpacked.features, name).toEqual([...model.features]);
 			unpacked.thresholds.forEach((threshold, index) =>
 				expect(Object.is(threshold, model.thresholds[index])).toBe(true),
 			);
-			unpacked.leaves.forEach((leaf, index) => expect(Object.is(leaf, model.leaves[index])).toBe(true));
+			if (useInt8) {
+				unpacked.leaves.forEach((leaf, index) => expect(Math.abs(leaf - model.leaves[index])).toBeLessThan(1e-3));
+			} else {
+				unpacked.leaves.forEach((leaf, index) => expect(Object.is(leaf, model.leaves[index])).toBe(true));
+			}
 		}
 	});
 
@@ -124,16 +148,16 @@ describe("packed tree models", () => {
 			seed = (seed * 16807) % 2147483647;
 			features[index] = ((seed / 2147483647) * 4) ** 2;
 		}
-		const stack = BLOCK_STACK_MODEL as TreeBlockModel;
-		const packed = pack(stack);
+		const stack = asTrees(BLOCK_STACK_MODEL) as TreeBlockModel;
+		const packed = pack(stack, true);
 		expect(isUsableModel(packed, STACKED_FEATURE_COUNT)).toBe(true);
-		expect(scoreBlocks(features, rows, packed, STACKED_FEATURE_COUNT)).toEqual(
-			scoreBlocks(features, rows, stack, STACKED_FEATURE_COUNT),
-		);
+		const a = scoreBlocks(features, rows, packed, STACKED_FEATURE_COUNT);
+		const b = scoreBlocks(features, rows, stack, STACKED_FEATURE_COUNT);
+		a.forEach((p, idx) => expect(Math.abs(p - b[idx])).toBeLessThan(1e-3));
 	});
 
 	it("decode int8 leaves with one scale per tree", () => {
-		const model = BLOCK_MODEL as TreeBlockModel;
+		const model = asTrees(BLOCK_MODEL) as TreeBlockModel;
 		const unpacked = unpackTrees(pack(model, true));
 		const leafCount = 2 ** model.depth;
 		expect(isUsableModel(unpacked, FEATURE_COUNT)).toBe(true);

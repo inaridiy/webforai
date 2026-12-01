@@ -35,10 +35,27 @@ const packScales = (scales: number[]): string => {
 	return toBase64(Uint8Array.from(bytes));
 };
 
-/** Requantizes one int8 matrix to int4 per row (reference for `bits: 4`). */
+/** Unpacks string scales (`m * 16 + k`, 3 bytes per row) back into decimal numbers. */
+const unpackScales = (scale: number[] | string): number[] => {
+	if (Array.isArray(scale)) {
+		return scale;
+	}
+	const bytes = fromBase64(scale);
+	const out: number[] = [];
+	for (let i = 0; i < bytes.length; i += 3) {
+		const packed = bytes[i] | (bytes[i + 1] << 8) | (bytes[i + 2] << 16);
+		out.push((packed >> 4) / 10 ** (packed & 15));
+	}
+	return out;
+};
+
+/** Requantizes one int8 matrix to int4 per row (reference for `bits: 4`); leaves int4 matrices as-is. */
 const toInt4 = (matrix: QuantizedMatrix): QuantizedMatrix => {
+	if (matrix.bits === 4) {
+		return matrix;
+	}
 	const bytes = new Int8Array(fromBase64(matrix.data).buffer);
-	const scales = matrix.scale as number[];
+	const scales = unpackScales(matrix.scale);
 	const packed = new Uint8Array(Math.ceil(bytes.length / 2));
 	const scale: number[] = [];
 	for (let row = 0; row < matrix.rows; row++) {
@@ -69,8 +86,10 @@ describe.runIf(NEURAL_MODEL)("neural model encodings", () => {
 	const model = NEURAL_MODEL as NeuralModel;
 
 	it("decodes packed scales exactly", () => {
-		const packed = withMatrices(model, (matrix) => ({ ...matrix, scale: packScales(matrix.scale as number[]) }));
-		expect(score(packed)).toEqual(score(model));
+		const unpacked = withMatrices(model, (matrix) => ({ ...matrix, scale: unpackScales(matrix.scale) }));
+		const packed = withMatrices(unpacked, (matrix) => ({ ...matrix, scale: packScales(matrix.scale as number[]) }));
+		expect(score(unpacked)).toEqual(score(model));
+		expect(score(packed)).toEqual(score(unpacked));
 	});
 
 	it("decodes int4 values", () => {
