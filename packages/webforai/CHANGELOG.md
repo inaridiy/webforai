@@ -1,5 +1,19 @@
 # webforai
 
+## 5.2.0
+
+### Minor Changes
+
+- [#97](https://github.com/inaridiy/webforai/pull/97) [`c382fe9`](https://github.com/inaridiy/webforai/commit/c382fe94d299862603a96412afac824a668c429b) Thanks [@inaridiy](https://github.com/inaridiy)! - `webforai/lite`: the same `htmlToMarkdown`, `htmlToMarkdownWithMetadata` and `htmlToMdast`, with the site adapters and the learned block classifier's tree models but without its sequence model, for projects with a strict bundle budget. In an esbuild browser bundle (`--minify`) `htmlToMarkdown` from `webforai/lite` is 649 KB (210 KB gzipped); from `webforai` it is 866 KB (361 KB gzipped), up from 782 KB (281 KB) in 5.1.0, because the default extractor's sequence model is larger. The model weights now ship in a packed form (tree ensembles stored as base64 bytes, int4 embeddings, packed scales) that is unpacked once, on first use.
+
+- [#97](https://github.com/inaridiy/webforai/pull/97) [`c382fe9`](https://github.com/inaridiy/webforai/commit/c382fe94d299862603a96412afac824a668c429b) Thanks [@inaridiy](https://github.com/inaridiy)! - More pages are converted by a site adapter: Amazon product pages (title, price, availability, feature bullets, description, specifications and customer reviews, without the sponsored carousels around them), MDN, Discourse forums, ChatGPT and Claude conversation pages, Bluesky and Mastodon posts, and Starlight, Nextra, Mintlify and Fumadocs documentation sites. GitHub, MDN, Qiita, Zenn, Stack Overflow, npm, note and Reddit are also recognised by their HTML when served from another host, and a YouTube watch page lists its chapters. When an adapter declines a page or returns under 40 characters, `runAdapters` now tries the next matching adapter before falling back to generic extraction.
+
+### Patch Changes
+
+- [#97](https://github.com/inaridiy/webforai/pull/97) [`c382fe9`](https://github.com/inaridiy/webforai/commit/c382fe94d299862603a96412afac824a668c429b) Thanks [@inaridiy](https://github.com/inaridiy)! - Cleaner Markdown: a dollar sign in prices is no longer escaped unless the page has math; Qiita's Mermaid diagrams become `mermaid` code blocks and Zenn's link cards become plain links; small decorative images (icons, avatars, tracking pixels) are dropped while emoji images keep their `alt` text and formula images are kept; a code block's language is read from a wrapper's `data-lang` (not from a natural-language locale); lists of one-paragraph items are written tight; when a card's thumbnail, title and teaser are separate paragraphs linking to the same page, the link is kept once and the text of all of them stays; an in-page table of contents that only repeats the headings, and headings left empty by extraction, are removed; and Blogger's sidebar widgets are left out.
+
+- [#97](https://github.com/inaridiy/webforai/pull/97) [`c382fe9`](https://github.com/inaridiy/webforai/commit/c382fe94d299862603a96412afac824a668c429b) Thanks [@inaridiy](https://github.com/inaridiy)! - The learned extractor reads more of the page's own HTML: its structured data (JSON-LD, `og:type`, the meta description, breadcrumbs, a price), where its links point, the elements its `<style>` rules hide, text it repeats (mobile and desktop copies, carousel clones) and image sizes; the sequence model also pools over the DOM containers each block sits in. On WCXB's development split page F1 rises from 0.844 to 0.852; on the held-out split (0.879), WebMainBench (0.861) and WCEB (0.897) it is level with 5.1.0 within the measurement's interval (pages with half the content missing: 4.5% of the held-out split, 4.9% at 5.1.0). Conversion takes about 1.25 times as long as 5.1.0 on the corpus; `webforai/lite` takes as long as 5.1.0.
+
 ## 5.1.0
 
 ### Minor Changes

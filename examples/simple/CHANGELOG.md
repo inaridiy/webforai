@@ -1,5 +1,12 @@
 # simple
 
+## 1.1.13
+
+### Patch Changes
+
+- Updated dependencies [[`c382fe9`](https://github.com/inaridiy/webforai/commit/c382fe94d299862603a96412afac824a668c429b), [`c382fe9`](https://github.com/inaridiy/webforai/commit/c382fe94d299862603a96412afac824a668c429b), [`c382fe9`](https://github.com/inaridiy/webforai/commit/c382fe94d299862603a96412afac824a668c429b), [`c382fe9`](https://github.com/inaridiy/webforai/commit/c382fe94d299862603a96412afac824a668c429b)]:
+  - webforai@5.2.0
+
 ## 1.1.12
 
 ### Patch Changes
