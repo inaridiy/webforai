@@ -195,3 +195,14 @@ describe("U+0000 in the input", () => {
 		}
 	});
 });
+
+describe("documents that convert to nothing", () => {
+	it("give empty Markdown and an empty root", () => {
+		for (const html of ["<i></i>", "<b></b>", "<td><i/>", "<p></p><em></em>", ""]) {
+			for (const [mode, run] of Object.entries(modes())) {
+				expect(run(html).trim(), `${mode}: ${html}`).toBe("");
+			}
+			expect(htmlToMdast(html, { extractors: false }), html).toEqual({ type: "root", children: [] });
+		}
+	});
+});
