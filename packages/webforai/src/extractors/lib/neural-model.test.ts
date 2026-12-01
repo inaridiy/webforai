@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { MetricsCollector } from "../../utils/hast-fast";
 import { FEATURE_COUNT, blockFeatures } from "./block-features";
 import { segmentBlocks } from "./blocks";
-import { type NeuralModel, type QuantizedMatrix, scoreBlocksNeural } from "./neural-model";
+import { type NeuralModel, type NeuralModelV4, type QuantizedMatrix, scoreBlocksNeural } from "./neural-model";
 import { NEURAL_MODEL } from "./neural-model.generated";
 
 const page = `<html><body>
@@ -78,5 +78,79 @@ describe.runIf(NEURAL_MODEL)("neural model encodings", () => {
 		const int4 = score(withMatrices(model, toInt4));
 		expect(int4).toHaveLength(reference.length);
 		int4.forEach((probability, index) => expect(Math.abs(probability - reference[index])).toBeLessThan(0.2));
+	});
+});
+
+const syntheticMatrix = (rows: number, cols: number, seed = 1): QuantizedMatrix => {
+	const bytes = new Int8Array(rows * cols);
+	const scale: number[] = [];
+	for (let r = 0; r < rows; r++) {
+		scale.push(0.01);
+		for (let c = 0; c < cols; c++) {
+			bytes[r * cols + c] = ((r * 7 + c * 13 + seed) % 19) - 9;
+		}
+	}
+	return { rows, cols, scale, data: toBase64(new Uint8Array(bytes.buffer)) };
+};
+
+describe("block-gru-v4 runtime", () => {
+	it("scores blocks deterministically with DOM tree pooling, exact vocab, packed scales and int4", () => {
+		const h = 4;
+		const emb = 4;
+		const numOut = 6;
+		const model: NeuralModelV4 = {
+			kind: "block-gru-v4",
+			features: FEATURE_COUNT,
+			exactText: ["w:title", "w:story"],
+			exactCls: ["t0:p", "k:article"],
+			textHash: 8,
+			clsHash: 8,
+			emb,
+			hidden: h,
+			hasTree: true,
+			mean: new Array(FEATURE_COUNT).fill(0),
+			std: new Array(FEATURE_COUNT).fill(1),
+			matrices: {
+				"num.0.weight": syntheticMatrix(numOut, FEATURE_COUNT, 1),
+				"text.weight": syntheticMatrix(10, emb, 2),
+				"cls.weight": syntheticMatrix(10, emb, 3),
+				"mix.0.weight": syntheticMatrix(h, numOut + 2 * emb, 4),
+				"page_attn.weight": syntheticMatrix(1, h, 5),
+				"fuse.0.weight": syntheticMatrix(h, 6 * h, 6),
+				"rnn.weight_ih_l0": syntheticMatrix(3 * h, h, 7),
+				"rnn.weight_hh_l0": syntheticMatrix(3 * h, h, 8),
+				"rnn.weight_ih_l0_reverse": syntheticMatrix(3 * h, h, 9),
+				"rnn.weight_hh_l0_reverse": syntheticMatrix(3 * h, h, 10),
+				"out_main.weight": syntheticMatrix(1, 4 * h, 11),
+			},
+			vectors: {
+				"num.0.bias": new Array(numOut).fill(0),
+				"mix.0.bias": new Array(h).fill(0),
+				"mix.1.weight": new Array(h).fill(1),
+				"mix.1.bias": new Array(h).fill(0),
+				"page_attn.bias": [0],
+				"fuse.0.bias": new Array(h).fill(0),
+				"fuse.1.weight": new Array(h).fill(1),
+				"fuse.1.bias": new Array(h).fill(0),
+				"rnn.bias_ih_l0": new Array(3 * h).fill(0),
+				"rnn.bias_hh_l0": new Array(3 * h).fill(0),
+				"rnn.bias_ih_l0_reverse": new Array(3 * h).fill(0),
+				"rnn.bias_hh_l0_reverse": new Array(3 * h).fill(0),
+				"out_main.bias": [0],
+			},
+		};
+
+		const probs = score(model);
+		expect(probs.length).toBeGreaterThan(2);
+		for (const p of probs) {
+			expect(p).toBeGreaterThan(0);
+			expect(p).toBeLessThan(1);
+		}
+		const packed = withMatrices(model, (matrix) => ({ ...matrix, scale: packScales(matrix.scale as number[]) }));
+		expect(score(packed)).toEqual(probs);
+
+		const int4 = score(withMatrices(model, toInt4));
+		expect(int4).toHaveLength(probs.length);
+		int4.forEach((p, idx) => expect(Math.abs(p - probs[idx])).toBeLessThan(0.15));
 	});
 });
