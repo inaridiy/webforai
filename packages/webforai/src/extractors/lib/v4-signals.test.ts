@@ -51,7 +51,7 @@ describe("v4 pure-HAST signals", () => {
 				</body>
 			</html>
 		`;
-		const tree = parseHtml(html, { fragment: true });
+		const tree = parseHtml(html);
 		const signals = extractPageSignals(tree, "https://shop.test/products/aerorun");
 		expect(signals.schemaProduct).toBe(1);
 		expect(signals.hiddenClasses.has("secret-modal")).toBe(true);
@@ -93,9 +93,7 @@ describe("v4 pure-HAST signals", () => {
 			50,
 		)} .real-hidden { display: none; }`;
 		const start = Date.now();
-		const signals = extractPageSignals(
-			parseHtml(`<style>${nested}</style><style>.ok-hidden{display:none}</style>`, { fragment: true }),
-		);
+		const signals = extractPageSignals(parseHtml(`<style>${nested}</style><style>.ok-hidden{display:none}</style>`));
 		expect(Date.now() - start).toBeLessThan(200);
 		expect(signals.hiddenClasses.has("ok-hidden")).toBe(true);
 		expect(signals.hiddenClasses.has("b")).toBe(false);

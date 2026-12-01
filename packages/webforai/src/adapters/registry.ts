@@ -1,7 +1,7 @@
 import type { Element, Nodes as Hast } from "hast";
-import { select, selectAll } from "hast-util-select";
 
 import { MetricsCollector, classList, isElement, pruneInPlace, stringProperty, walk } from "../utils/hast-fast";
+import { compileCached, querySelectorAll } from "../utils/selector";
 import type { AdapterContext, PageSignature, SelectorAdapterSpec, SiteAdapter } from "./types";
 
 const EMPTY_SIGNATURE: PageSignature = {
@@ -60,6 +60,17 @@ export const buildPageSignature = (root: Hast): PageSignature => {
 	};
 };
 
+/**
+ * How a selector adapter runs its selectors. Caller-supplied selectors (the public
+ * `defineSelectorAdapter`, in `define-selector-adapter.ts`) go through hast-util-select and keep
+ * its full CSS support; built-in adapters use the internal engine. This module does not import
+ * hast-util-select, so `htmlToMarkdown` and `webforai/lite` do not load it.
+ */
+export type SelectAll = (selector: string, root: Hast) => Element[];
+
+/** The internal engine, with each selector compiled once. */
+const builtinCss: SelectAll = querySelectorAll;
+
 /** Default minimum text a declarative adapter's container must hold. */
 const DEFAULT_MIN_LENGTH = 40;
 
@@ -75,12 +86,23 @@ const hostOf = (url: string | undefined): string | undefined => {
 };
 
 /**
- * Compiles a declarative spec into a runnable adapter.
+ * {@link defineSelectorAdapter} for webforai's own adapters, on the internal selector engine. Every
+ * selector is compiled here, so one outside the engine's subset fails when the module loads.
+ */
+export const defineBuiltinSelectorAdapter = (spec: SelectorAdapterSpec): SiteAdapter => {
+	for (const selector of [...spec.content, (spec.remove ?? []).join(", ")].filter(Boolean)) {
+		compileCached(selector);
+	}
+	return createSelectorAdapter(spec, builtinCss);
+};
+
+/**
+ * Compiles a declarative spec into a runnable adapter that runs its selectors with `css`.
  *
  * The compiled adapter clones nothing: `extract` is called with a tree the pipeline already owns,
  * and removal happens in place on the selected container.
  */
-export const defineSelectorAdapter = (spec: SelectorAdapterSpec): SiteAdapter => ({
+export const createSelectorAdapter = (spec: SelectorAdapterSpec, css: SelectAll): SiteAdapter => ({
 	id: spec.id,
 
 	matches: (context) => {
@@ -96,7 +118,7 @@ export const defineSelectorAdapter = (spec: SelectorAdapterSpec): SiteAdapter =>
 
 	extract: (context) => {
 		for (const selector of spec.content) {
-			const content = tryContentSelector(selector, spec, context);
+			const content = tryContentSelector(selector, spec, context, css);
 			if (content) {
 				return content;
 			}
@@ -129,14 +151,19 @@ const dropNested = (elements: Element[]): Element[] => {
  *
  * Returns `undefined` so the caller can move on to the next candidate selector.
  */
-const tryContentSelector = (selector: string, spec: SelectorAdapterSpec, context: AdapterContext): Hast | undefined => {
-	const found = dropNested(selectAll(selector, context.hast));
+const tryContentSelector = (
+	selector: string,
+	spec: SelectorAdapterSpec,
+	context: AdapterContext,
+	css: SelectAll,
+): Hast | undefined => {
+	const found = dropNested(css(selector, context.hast));
 	if (found.length === 0) {
 		return undefined;
 	}
 
 	for (const element of found) {
-		removeAll(element, spec.remove);
+		removeAllWith(css, element, spec.remove);
 	}
 
 	const total = found.reduce((sum, element) => sum + new MetricsCollector().textLength(element), 0);
@@ -152,33 +179,26 @@ const tryContentSelector = (selector: string, spec: SelectorAdapterSpec, context
 	return found.length === 1 ? found[0] : { type: "root", children: found };
 };
 
+/**
+ * {@link removeAll} on the internal selector engine, for built-in adapters: their selectors must
+ * fall inside its subset (see `utils/selector.ts`).
+ */
+export const removeAllBuiltin = (root: Element | Hast, selectors: string[] | undefined): void =>
+	removeAllWith(builtinCss, root, selectors);
+
 /** Removes every node matching any of `selectors` from `root`, in place. */
-export const removeAll = (root: Element | Hast, selectors: string[] | undefined): void => {
+export const removeAllWith = (css: SelectAll, root: Element | Hast, selectors: string[] | undefined): void => {
 	if (!selectors || selectors.length === 0) {
 		return;
 	}
 
-	const doomed = new Set<Element>();
-	for (const selector of selectors) {
-		for (const element of selectAll(selector, root)) {
-			doomed.add(element);
-		}
-	}
+	// One selector list, so the tree is walked once rather than once per selector: on a large page
+	// with a dozen removal selectors the separate walks were most of an adapter's cost.
+	const doomed = new Set<Element>(css(selectors.join(", "), root));
 
 	if (doomed.size > 0) {
 		pruneInPlace(root, (node) => !(isElement(node) && doomed.has(node)));
 	}
-};
-
-/** Convenience wrapper for adapters that need a single element. */
-export const selectFirst = (root: Hast, selectors: string[]): Element | undefined => {
-	for (const selector of selectors) {
-		const found = select(selector, root);
-		if (found) {
-			return found;
-		}
-	}
-	return undefined;
 };
 
 /**

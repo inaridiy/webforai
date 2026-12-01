@@ -1,8 +1,11 @@
 import type { Element, Nodes as Hast } from "hast";
-import { select, selectAll } from "hast-util-select";
+import { compileSelector, selectAllWith, selectWith } from "./selector";
+
+const HTML = compileSelector("html");
+const META = compileSelector("meta");
 
 export const getLangFromHast = (node: Hast) => {
-	const html = select("html", node);
+	const html = selectWith(HTML, node);
 	if (html && typeof html.properties.lang === "string") {
 		return html.properties.lang;
 	}
@@ -36,7 +39,7 @@ export const getUrlFromHast = (node: Hast): string | undefined => {
 	}
 
 	const metaTagAttributes = ["og:url", "twitter:url"];
-	const metaTags = selectAll("meta", node);
+	const metaTags = selectAllWith(META, node);
 
 	for (const meta of metaTags) {
 		const property = meta.properties.property || meta.properties.name;

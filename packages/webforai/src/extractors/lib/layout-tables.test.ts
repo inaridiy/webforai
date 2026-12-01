@@ -6,7 +6,7 @@ import { parseHtml } from "../../utils/parse-html";
 import { isLayoutTable } from "./layout-tables";
 
 const tableOf = (html: string): Element => {
-	const table = findElement(parseHtml(html, { fragment: true }), (element) => element.tagName === "table");
+	const table = findElement(parseHtml(html), (element) => element.tagName === "table");
 	if (!table) {
 		throw new Error("no table");
 	}

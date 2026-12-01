@@ -45,7 +45,6 @@ export {
 	BUILTIN_ADAPTERS,
 	adapterById,
 	buildPageSignature,
-	defineSelectorAdapter,
 	resolveAdapter,
 	runAdapters,
 	youtubeCaptionTracks,
@@ -68,6 +67,8 @@ export {
 	MAX_META_REFRESH_DELAY_SECONDS,
 	type MetaRefreshTarget,
 } from "./extract-meta-refresh";
+// Kept out of `./adapters`, which `webforai/lite` imports: it loads hast-util-select.
+export { defineSelectorAdapter } from "./adapters/define-selector-adapter";
 export { extractMetadata, toFrontmatter, type PageMetadata } from "./metadata";
 export { normalizeHast, type NormalizeOptions } from "./normalize";
 export { stripScriptBodies } from "./utils/parse-html";

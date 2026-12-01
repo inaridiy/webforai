@@ -9,6 +9,7 @@
 			"evals/workers/*/wrangler.jsonc",
 			"apps/platform/src/__generated__/**",
 			"packages/webforai/src/**/*.generated.ts",
+			"packages/webforai/src/vendor/**",
 			"apps/platform/.create-nodejs-fn/**",
 			".claude/**"
 		]

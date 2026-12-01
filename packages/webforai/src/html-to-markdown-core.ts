@@ -52,7 +52,7 @@ export const htmlToMarkdownWithMetadataUsing = (
 ): HtmlToMarkdownResult => {
 	const { baseUrl, frontmatter, title, formatting: toMarkdownOptions, ...toMdastOptions } = options || {};
 
-	const hast = typeof htmlOrHast === "string" ? parseHtml(htmlOrHast, { fragment: true }) : htmlOrHast;
+	const hast = typeof htmlOrHast === "string" ? parseHtml(htmlOrHast) : htmlOrHast;
 	const isOwned = typeof htmlOrHast === "string";
 
 	const declaredLang = typeof htmlOrHast === "string" ? getLangFromStr(htmlOrHast) : undefined;

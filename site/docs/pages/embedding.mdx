@@ -1,6 +1,6 @@
 ---
 title: Embedding in your project
-description: What depending on webforai costs another library or tool — install footprint, optional peer dependencies, runtime support (Node.js, Cloudflare Workers, browsers) and bundle size.
+description: What depending on webforai costs another library or tool — no runtime dependencies, optional peer dependencies, runtime support (Node.js, Cloudflare Workers, browsers) and bundle size.
 ---
 
 # Embedding in your project
@@ -23,18 +23,27 @@ and its terminal dependencies.
 
 ## Install footprint
 
-The library has no CLI dependencies and no required browser driver. Its runtime dependencies
-are the [unified](https://unifiedjs.com/) syntax-tree utilities it is built on (`hast-util-*`,
-`mdast-util-*`, `parse5`), plus `mathml-to-latex`, `trim-trailing-lines` and
-`unist-util-filter`.
+Since 5.3 the library has no runtime dependencies: `npm i webforai` installs one package. The
+[unified](https://unifiedjs.com/) syntax-tree utilities it is built on (`hast-util-*`,
+`mdast-util-*`) are bundled into its `dist/` at build time, and its HTML parser (based on
+[htmlparser2](https://github.com/fb55/htmlparser2)'s tokenizer) and MathML converter are part of
+its own source. Their licenses are in
+[THIRD_PARTY_NOTICES.md](https://github.com/inaridiy/webforai/blob/main/packages/webforai/THIRD_PARTY_NOTICES.md).
 
 | `npm i webforai` into an empty project | packages added | `node_modules` |
 | --- | ---: | ---: |
 | v4 (CLI included, `playwright-core` auto-installed) | 125 | 31 MB |
-| v5 | 100 | 14 MB |
+| v5.0–5.2 | about 100 | 14–15 MB |
+| v5.3 | 1 | 3.5 MB |
 
-Measured with npm 11 on 2026-10-09; of the 14 MB, webforai itself is 3.1 MB (1.4 MB of it type
-declarations) and nothing else is over 1 MB. pnpm gives the same result.
+Measured with npm 11 (5.3 on 2026-12-01). The 3.5 MB are the ESM and CommonJS builds, which
+each carry kiwame's model weights, and the type declarations. pnpm gives the same result.
+
+The TypeScript declarations are self-contained: they include the hast, mdast and
+`mdast-util-to-markdown` types they use, so they type-check with `skipLibCheck: false` and no
+`@types/*` packages installed, under `"moduleResolution": "bundler"`, `"node16"` and
+`"nodenext"`. Trees typed with your own `@types/hast` or `@types/mdast` are accepted as they
+are; a `declare module "mdast"` augmentation in your project does not extend webforai's copies.
 
 ## Optional peer dependencies
 
@@ -55,35 +64,39 @@ dependencies.
 ## Runtimes
 
 `webforai`, `webforai/lite`, `webforai/platform` and `webforai/loaders/fetch` use no Node.js
-built-ins, `process` or `Buffer`.
+built-ins and need neither `process` nor `Buffer` (a bundled entity decoder falls back to
+`Buffer` only where `atob` is missing, which no current runtime is).
 
 - **Node.js** — ESM (`import`) and CommonJS (`require`) builds, with TypeScript declarations
   for both, selected through the package's `exports`.
 - **Cloudflare Workers** — runs without the `nodejs_compat` flag. A Worker that converts pages
-  with `htmlToMarkdown` and `loaders/fetch` uploads about 1.4 MB (435 KB gzipped) with
-  Wrangler's defaults, 910 KB (375 KB gzipped) with `--minify`; importing `htmlToMarkdown` from
-  `webforai/lite` instead, 1.2 MB (285 KB gzipped) and 695 KB (230 KB gzipped).
-- **Browsers** — bundles with esbuild, Vite or any bundler that honours the `browser` export
-  condition, with no Node polyfills. The browser build decodes HTML entities through the DOM,
-  so run it in a real browser rather than a Node script.
+  with `htmlToMarkdown` and `loaders/fetch` uploads about 990 KB (360 KB gzipped) with
+  Wrangler's defaults, 655 KB (310 KB gzipped) with `--minify`; importing `htmlToMarkdown` from
+  `webforai/lite` instead, 775 KB (210 KB gzipped) and 440 KB (165 KB gzipped).
+- **Browsers** — bundles with esbuild, Vite or any other bundler, with no Node polyfills and no
+  export conditions to configure: the build is the same everywhere and decodes HTML entities
+  without the DOM.
 
 ## Bundle size
 
 Minified sizes of an esbuild browser bundle (esbuild 0.19, `--platform=browser --minify`), for
-webforai 5.2:
+webforai 5.3, with 5.2 for comparison:
 
-| What you import | Minified | gzip |
-| --- | ---: | ---: |
-| `htmlToMarkdown` from `webforai` | 866 KB | 361 KB |
-| `htmlToMarkdown` from `webforai/lite` | 649 KB | 210 KB |
-| `createPlatformClient` from `webforai/platform` | 4 KB | 2 KB |
-| `loadHtml` from `webforai/loaders/fetch` | 1 KB | 1 KB |
+| What you import | Minified | gzip | 5.2 |
+| --- | ---: | ---: | ---: |
+| `htmlToMarkdown` from `webforai` | 651 KB | 313 KB | 881 KB / 369 KB |
+| `htmlToMarkdown` from `webforai/lite` | 435 KB | 162 KB | 664 KB / 216 KB |
+| `createPlatformClient` from `webforai/platform` | 4 KB | 2 KB | 4 KB / 2 KB |
+| `loadHtml` from `webforai/loaders/fetch` | 1 KB | 1 KB | 1 KB / 1 KB |
 
 The difference between the first two rows is the sequence model of the built-in learned
-extractor ([kiwame](/how-it-works)); in both, `parse5`, `mathml-to-latex` and its XML parser and
-kiwame's tree models make up most of the rest. The role models of the `agent` and `comments`
-presets are bundled only when you import those presets. The default bundle grew in 5.2 (it was
-782 KB, 281 KB gzipped, in 5.1) because kiwame's sequence model is larger.
+extractor ([kiwame](/how-it-works)); in both, kiwame's tree models and the Markdown serializer
+make up most of the rest. The role models of the `agent` and `comments` presets are bundled only
+when you import those presets, and `defineSelectorAdapter` adds a full CSS selector engine
+(about 44 KB minified, 10 KB gzipped) only when you import it. 5.3 is smaller than 5.2 because it parses HTML
+with its own htmlparser2-based parser instead of `parse5`, converts MathML without an XML
+parser, and runs the built-in site adapters on a small internal selector engine. The Markdown is
+unchanged on webforai's evaluation corpus, and conversion is about 30% faster.
 
 `webforai/lite` exports the same `htmlToMarkdown`, `htmlToMarkdownWithMetadata` and
 `htmlToMdast`, with the site adapters and kiwame's tree models but without its sequence model. It

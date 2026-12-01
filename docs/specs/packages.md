@@ -21,7 +21,8 @@ History: `.agents/execplans/2026-10-09-split-core-cli.md`.
   without `nodejs_compat`. Node-only code belongs in a loader subpath or in the CLI.
 - **A new runtime dependency needs a reason.** The integrators' constraint is install size and
   dependency count; prefer the existing unified/hast/mdast utilities, and say in the PR what
-  the dependency adds to a fresh `npm i webforai`.
+  the dependency adds to a fresh `npm i webforai`. (Superseded by the 2026-12-01 revision note:
+  there are no runtime dependencies; bundled packages need the reason instead.)
 
 ## Rules for `webforai-cli`
 
@@ -45,6 +46,25 @@ with the site adapters and kiwame's tree models, but not its sequence model. Its
 not reach the sequence model or the role models: `src/lite.ts` builds on
 `extractors/presets/kiwame-core.ts` (tree and confidence models only) and
 `html-to-markdown-core.ts` / `html-to-mdast-core.ts` (no default extractor).
+
+Revision note (2026-12-01): `webforai` has **zero runtime dependencies** (from 5.3). `build.ts`
+bundles every public entry point with esbuild (`platform: "neutral"`; ESM with shared chunks in
+`dist/chunks/`, CommonJS per entry point in `dist/cjs/`), leaving only the optional browser-driver
+peers external, and bundles the declarations per entry point with the hast, mdast and
+`mdast-util-to-markdown` types inlined (`dist/types/` for `import`, `dist/cjs/types/` for
+`require`). The packages the library is built on are `devDependencies`; the HTML parser
+(vendored htmlparser2 tokenizer and parser with the spec's tree-construction rules,
+`src/utils/parse-html-htmlparser2.ts`), the MathML converter (`src/vendor/mathml-to-latex/`) and
+the selector engine of the built-in adapters (`src/utils/selector.ts`) are in-tree. The rule
+"a new runtime dependency needs a reason" now reads: a new **bundled** package needs a reason —
+say in the PR what it adds to the minified and gzipped bundle — and must be MIT, ISC, BSD or
+Apache-2.0 licensed. The build enforces the portable entry points' freedom from external and
+`node:` imports, `webforai/lite`'s isolation from the sequence and role models and from
+`hast-util-select`, self-contained declarations, and a THIRD_PARTY_NOTICES.md section for every
+bundled package (`pnpm --filter webforai build:notices` regenerates it). The package declares
+`"sideEffects": false`; `defineSelectorAdapter`, the only user of `hast-util-select`, has a chunk
+of its own so bundlers drop it when unused. History:
+`.agents/execplans/2026-12-01-zero-dependencies.md`.
 
 ## Versioning
 

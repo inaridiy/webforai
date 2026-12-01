@@ -1,8 +1,10 @@
 import { distance } from "fastest-levenshtein";
 import { fromHtml } from "hast-util-from-html";
 import { describe, expect, it } from "vitest";
+import { presetExtractors } from "./extractors";
 import type { ExtractParams } from "./extractors/types";
 import { headingTitle, htmlToMarkdown, htmlToMarkdownWithMetadata } from "./html-to-markdown";
+import { htmlToMarkdown as liteHtmlToMarkdown } from "./lite";
 
 const html = `
 <h1>Hello, world!</h1>
@@ -540,6 +542,52 @@ describe("parsing limits", () => {
 	it("keeps paragraph boundaries of unwrapped deep content", () => {
 		const html = `${"<div>".repeat(300)}<p>First.</p><p>Second.</p>${"</div>".repeat(300)}`;
 		expect(htmlToMarkdown(html, { extractors: false })).toMatch(/First\.\s+Second\./);
+	});
+
+	/** Deep nesting, closed and unclosed, at depths past the parser's nesting cap (`MAX_ELEMENT_DEPTH`, 256). */
+	const deepCases = (depth: number): Record<string, string> => ({
+		div: `${"<div>".repeat(depth)}<p>Deep text here.</p>${"</div>".repeat(depth)}`,
+		"unclosed div and p": `${"<div><p>".repeat(depth)}Deep text here.`,
+		"nested dl/dd": `${"<dl><dd>".repeat(depth)}Deep text here.${"</dd></dl>".repeat(depth)}`,
+		"nested li": `${"<ul><li>".repeat(depth)}Deep text here.${"</li></ul>".repeat(depth)}`,
+		"unclosed blockquote": `${"<blockquote>".repeat(depth)}Deep text here.`,
+		"unclosed em": `<p>${"<em>".repeat(depth)}Deep text here.`,
+		mixed: `${Array.from(
+			{ length: depth },
+			(_, i) => ["<div>", "<p>", "<dl><dd>", "<ul><li>", "<blockquote>", "<em>", "<span>", "<table><tr><td>"][i % 8],
+		).join("")}Deep text here.`,
+	});
+
+	for (const depth of [600, 1000, 2000]) {
+		for (const [name, source] of Object.entries(deepCases(depth))) {
+			it(`converts ${depth} levels of ${name} quickly, in every entry point's mode`, () => {
+				const agent = presetExtractors("agent");
+				const modes = {
+					reader: () => htmlToMarkdown(source),
+					agent: () => htmlToMarkdown(source, { extractors: agent }),
+					lite: () => liteHtmlToMarkdown(source),
+					none: () => htmlToMarkdown(source, { extractors: false }),
+				};
+				for (const [mode, convert] of Object.entries(modes)) {
+					convert(); // warm-up: the first call compiles the models and the handlers
+					// Best of three, so one slow moment on a loaded machine does not fail the bound.
+					let elapsed = Number.POSITIVE_INFINITY;
+					for (let run = 0; run < 3; run++) {
+						const started = performance.now();
+						expect(convert(), mode).toContain("Deep text here.");
+						elapsed = Math.min(elapsed, performance.now() - started);
+					}
+					expect(elapsed, mode).toBeLessThan(100);
+				}
+			});
+		}
+	}
+
+	it("keeps every item of a thousand unclosed paragraphs and definitions", () => {
+		for (const source of ["<p>item".repeat(1000), `<dl>${"<dd><p>item".repeat(1000)}`]) {
+			const markdown = htmlToMarkdown(source, { extractors: false });
+			expect(markdown.match(/item/g)).toHaveLength(1000);
+		}
 	});
 });
 

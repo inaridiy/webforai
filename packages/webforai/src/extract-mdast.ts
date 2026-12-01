@@ -527,12 +527,15 @@ export interface ExtractMdastOptions {
 }
 
 export const extractMdast = (node: Mdast, options?: ExtractMdastOptions) => {
-	const extracted = filter(node, (node) => {
-		if (!emptyDeclarationFilter(node as Mdast)) {
-			return false;
-		}
-		return true;
-	});
+	// The filter cascades: when nothing is left (a document of one empty `<i>`), it removes the
+	// root too and returns nothing, so an empty root stands in for it.
+	const extracted =
+		filter(node, (node) => {
+			if (!emptyDeclarationFilter(node as Mdast)) {
+				return false;
+			}
+			return true;
+		}) ?? ({ type: "root", children: [] } as Mdast);
 	if (extracted) {
 		liftDisplayMathIn(extracted as Mdast);
 		tidyBreaks(extracted as Mdast);

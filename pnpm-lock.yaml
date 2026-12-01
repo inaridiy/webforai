@@ -4,6 +4,15 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  unist-util-visit: ^5.2.0
+  unist-util-visit-parents: ^6.1.0
+
+patchedDependencies:
+  rehype-minify-whitespace@6.0.0:
+    hash: d34q2bemmt4pwm3dlzb2nmw3fe
+    path: patches/rehype-minify-whitespace@6.0.0.patch
+
 importers:
 
   .:
@@ -442,49 +451,6 @@ importers:
         version: 5.9.3
 
   packages/webforai:
-    dependencies:
-      hast-util-from-html:
-        specifier: ^2.0.3
-        version: 2.0.3
-      hast-util-from-parse5:
-        specifier: ^8.0.3
-        version: 8.0.3
-      hast-util-select:
-        specifier: ^6.0.2
-        version: 6.0.2
-      hast-util-to-html:
-        specifier: ^9.0.3
-        version: 9.0.3
-      hast-util-to-mdast:
-        specifier: ^10.1.0
-        version: 10.1.0
-      hast-util-to-string:
-        specifier: ^3.0.0
-        version: 3.0.0
-      hast-util-to-text:
-        specifier: ^4.0.0
-        version: 4.0.2
-      mathml-to-latex:
-        specifier: ^1.4.1
-        version: 1.4.1
-      mdast-util-gfm:
-        specifier: ^3.0.0
-        version: 3.0.0
-      mdast-util-math:
-        specifier: ^3.0.0
-        version: 3.0.0
-      mdast-util-to-markdown:
-        specifier: ^2.1.0
-        version: 2.1.0
-      parse5:
-        specifier: ^7.1.2
-        version: 7.1.2
-      trim-trailing-lines:
-        specifier: ^2.1.0
-        version: 2.1.0
-      unist-util-filter:
-        specifier: ^5.0.1
-        version: 5.0.1
     devDependencies:
       '@cloudflare/puppeteer':
         specifier: ^0.0.6
@@ -504,36 +470,87 @@ importers:
       arg:
         specifier: ^5.0.2
         version: 5.0.2
+      comma-separated-tokens:
+        specifier: ^2.0.3
+        version: 2.0.3
+      entities:
+        specifier: ^7.0.1
+        version: 7.0.1
       esbuild:
         specifier: ^0.19.11
         version: 0.19.12
       fastest-levenshtein:
         specifier: ^1.0.16
         version: 1.0.16
-      glob:
-        specifier: ^10.3.10
-        version: 10.4.5
-      ncp:
-        specifier: ^2.0.0
-        version: 2.0.0
+      hast-util-from-html:
+        specifier: ^2.0.3
+        version: 2.0.3
+      hast-util-select:
+        specifier: ^6.0.2
+        version: 6.0.2
+      hast-util-to-html:
+        specifier: ^9.0.3
+        version: 9.0.3
+      hast-util-to-mdast:
+        specifier: ^10.1.0
+        version: 10.1.0
+      hast-util-to-string:
+        specifier: ^3.0.0
+        version: 3.0.0
+      hast-util-to-text:
+        specifier: ^4.0.0
+        version: 4.0.2
+      hastscript:
+        specifier: ^9.0.1
+        version: 9.0.1
+      mathml-to-latex:
+        specifier: 1.8.0
+        version: 1.8.0
+      mdast-util-gfm:
+        specifier: ^3.0.0
+        version: 3.0.0
+      mdast-util-math:
+        specifier: ^3.0.0
+        version: 3.0.0
+      mdast-util-to-markdown:
+        specifier: ^2.1.0
+        version: 2.1.0
       np:
         specifier: ^9.2.0
         version: 9.2.0(typescript@5.5.3)
       playwright-core:
         specifier: ^1.40.1
         version: 1.45.1
+      property-information:
+        specifier: ^7.2.0
+        version: 7.2.0
       puppeteer:
         specifier: ^23.2.2
         version: 23.4.1(typescript@5.5.3)
       rimraf:
         specifier: ^5.0.5
         version: 5.0.9
+      rollup:
+        specifier: 4.18.1
+        version: 4.18.1
+      rollup-plugin-dts:
+        specifier: 6.1.1
+        version: 6.1.1(rollup@4.18.1)(typescript@5.5.3)
+      space-separated-tokens:
+        specifier: ^2.0.2
+        version: 2.0.2
+      trim-trailing-lines:
+        specifier: ^2.1.0
+        version: 2.1.0
       tsx:
         specifier: ^4.19.1
         version: 4.19.1
       typescript:
         specifier: ^5.4.5
         version: 5.5.3
+      unist-util-filter:
+        specifier: ^5.0.1
+        version: 5.0.1
 
   site:
     devDependencies:
@@ -4084,10 +4101,6 @@ packages:
   '@vue/shared@3.5.10':
     resolution: {integrity: sha512-VkkBhU97Ki+XJ0xvl4C9YJsIZ2uIlQ7HqPpZOS3m9VCvmROPaChZU6DexdMJqvz9tbgG+4EtFVrSuailUq5KGQ==}
 
-  '@xmldom/xmldom@0.8.10':
-    resolution: {integrity: sha512-2WALfTl4xo2SkGCYRt6rDTFfk9R1czmBvUQy12gK2KuRKIpWEhcbbzy8EZXtz/jkRqHX8bFEc6FC1HjX4TUWYw==}
-    engines: {node: '>=10.0.0'}
-
   '@xmldom/xmldom@0.9.12':
     resolution: {integrity: sha512-5AXjrcMClTryPe9LgZrygpB1lj7s0S9E0+W+AHaVKAVyHanafK86iPSvG5xHVSp/jC+VH1UXu0TAEmY279xH7A==}
     engines: {node: '>=14.6'}
@@ -5864,9 +5877,6 @@ packages:
   hast-util-from-html@2.0.3:
     resolution: {integrity: sha512-CUSRHXyKjzHov8yKsQjGOElXy/3EKpyX56ELnkHH34vDVw1N1XSQ1ZcAvTyAPtGqLTuKP/uxM+aLkSPqF/EtMw==}
 
-  hast-util-from-parse5@8.0.1:
-    resolution: {integrity: sha512-Er/Iixbc7IEa7r/XLtuG52zoqn/b3Xng/w6aZQ0xGVxzhw5xUFxcRqdPzP6yFi/4HBYRaifaI5fQ1RH8n0ZeOQ==}
-
   hast-util-from-parse5@8.0.3:
     resolution: {integrity: sha512-3kxEVkEKt0zvcZ3hCRYI8rqrgwtlIOFMWkbclACvjlDw8Li9S2hk/d51OI0nr/gIpdMHNepwgOKqZ/sy0Clpyg==}
 
@@ -6631,9 +6641,6 @@ packages:
     engines: {node: '>= 20'}
     hasBin: true
 
-  mathml-to-latex@1.4.1:
-    resolution: {integrity: sha512-3B+q88sVnQCqWG0UN5scYZRsUE0O2GFNfqCA0AMY/+iNkrwm3n4eiqFNKpJQ0lguHhbLfuKKoJuPixDKuqiLCQ==}
-
   mathml-to-latex@1.8.0:
     resolution: {integrity: sha512-gQ0uK3zqB8HwlfaXJkEL5rgaZNbKUiBMmBP/B/W+b+t6KcseLSuYb1b0BjLgS9ZiQa24ePkqTX8/6FaQuDL7wQ==}
 
@@ -6977,10 +6984,6 @@ packages:
   nanostores@1.4.2:
     resolution: {integrity: sha512-Wxv8Roefr2nqtiRG0bnaFlpYqpIVtOEeJZHaH+4nGgOK1/7n6OHOuHCb/bhqrNQgZM8fyd0s1PqhdrJc9Ib44g==}
     engines: {node: ^20.0.0 || >=22.0.0}
-
-  ncp@2.0.0:
-    resolution: {integrity: sha512-zIdGUrPRFTUELUvr3Gmc7KZ2Sw/h1PiVM0Af/oHB6zgnV1ikqSfRk+TOufi79aHYCW3NiOXmr1BP5nWbzojLaA==}
-    hasBin: true
 
   negotiator@0.6.3:
     resolution: {integrity: sha512-+EUsqGPLsM+j/zdChZjsnX51g4XrHFOIXwfnCVPGlQk/k5giakcKsuxCObBRu6DSm9opw/O6slWbJdghQM4bBg==}
@@ -7783,6 +7786,13 @@ packages:
   robust-predicates@3.0.3:
     resolution: {integrity: sha512-NS3levdsRIUOmiJ8FZWCP7LG3QpJyrs/TE0Zpf1yvZu8cAJJ6QMW92H1c7kWpdIHo8RvmLxN/o2JXTKHp74lUA==}
 
+  rollup-plugin-dts@6.1.1:
+    resolution: {integrity: sha512-aSHRcJ6KG2IHIioYlvAOcEq6U99sVtqDDKVhnwt70rW6tsz3tv5OSjEiWcgzfsHdLyGXZ/3b/7b/+Za3Y6r1XA==}
+    engines: {node: '>=16'}
+    peerDependencies:
+      rollup: ^3.29.4 || ^4
+      typescript: ^4.5 || ^5.0
+
   rollup-plugin-inject@3.0.2:
     resolution: {integrity: sha512-ptg9PQwzs3orn4jkgXJ74bfs5vYz1NCZlSQMBUA0wKcGp5i5pA1AO3fOUEte8enhGUC+iapTCzEWw2jEFFUO/w==}
     deprecated: This package has been deprecated and is no longer maintained. Please use @rollup/plugin-inject.
@@ -8545,11 +8555,11 @@ packages:
   unist-util-stringify-position@4.0.0:
     resolution: {integrity: sha512-0ASV06AAoKCDkS2+xw5RXJywruurpbC4JZSm7nr7MOt1ojAzvyyaO+UxZf18j8FCF6kmzCZKcAgN/yu2gm2XgQ==}
 
-  unist-util-visit-parents@6.0.1:
-    resolution: {integrity: sha512-L/PqWzfTP9lzzEa6CKs0k2nARxTdZduw3zyh8d2NVBnsyvHjSX4TWse388YrrQKbvI8w20fGjGlhgT96WwKykw==}
+  unist-util-visit-parents@6.1.0:
+    resolution: {integrity: sha512-vKXxz6O38sKDj1mtx/k2cWvkkFBuYGx6uGrlzBkVeWCRF/F8sdI0j3Wbkz/5rVNRRuVc8UrgRdbCxNhmYXgP3w==}
 
-  unist-util-visit@5.0.0:
-    resolution: {integrity: sha512-MR04uvD+07cwl/yhVuVWAtw+3GOR/knlL55Nd/wAdblk27GCVt3lqpTivy/tkJcZoNPzTwS1Y+KMojlLDhoTzg==}
+  unist-util-visit@5.2.0:
+    resolution: {integrity: sha512-fpsYs/VVoZxfGY9/j3FQpZmN8wdLJaV1Pt38AaJNZu9uKIHcFU3halCdBveEq1HGKO1OEfJY65w1zvoFV1b3qQ==}
 
   universalify@0.1.2:
     resolution: {integrity: sha512-rBJeI5CXAlmy1pV+617WB9J63U6XcazHHF2f2dbJix4XzpUF0RS3Zbj0FGIOCAva5P/d/GBOYaACQ1w+0azUkg==}
@@ -9451,7 +9461,7 @@ snapshots:
 
   '@babel/template@7.25.7':
     dependencies:
-      '@babel/code-frame': 7.25.7
+      '@babel/code-frame': 7.29.7
       '@babel/parser': 7.25.7
       '@babel/types': 7.25.7
 
@@ -9463,7 +9473,7 @@ snapshots:
 
   '@babel/traverse@7.25.7':
     dependencies:
-      '@babel/code-frame': 7.25.7
+      '@babel/code-frame': 7.29.7
       '@babel/generator': 7.25.7
       '@babel/parser': 7.25.7
       '@babel/template': 7.25.7
@@ -10866,7 +10876,7 @@ snapshots:
 
   '@mdx-js/mdx@3.0.1':
     dependencies:
-      '@types/estree': 1.0.5
+      '@types/estree': 1.0.9
       '@types/estree-jsx': 1.0.5
       '@types/hast': 3.0.4
       '@types/mdx': 2.0.13
@@ -10887,7 +10897,7 @@ snapshots:
       unified: 11.0.5
       unist-util-position-from-estree: 2.0.0
       unist-util-stringify-position: 4.0.0
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
       vfile: 6.0.1
     transitivePeerDependencies:
       - supports-color
@@ -11330,7 +11340,7 @@ snapshots:
 
   '@rollup/pluginutils@5.1.2(rollup@4.62.4)':
     dependencies:
-      '@types/estree': 1.0.5
+      '@types/estree': 1.0.9
       estree-walker: 2.0.2
       picomatch: 2.3.1
     optionalDependencies:
@@ -11494,7 +11504,7 @@ snapshots:
       hast-util-to-string: 3.0.1
       shiki: 1.22.0
       unified: 11.0.5
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
 
   '@shikijs/transformers@1.22.0':
     dependencies:
@@ -11612,7 +11622,7 @@ snapshots:
 
   '@types/acorn@4.0.6':
     dependencies:
-      '@types/estree': 1.0.5
+      '@types/estree': 1.0.9
 
   '@types/babel__core@7.20.5':
     dependencies:
@@ -11767,7 +11777,7 @@ snapshots:
 
   '@types/estree-jsx@1.0.5':
     dependencies:
-      '@types/estree': 1.0.5
+      '@types/estree': 1.0.9
 
   '@types/estree@1.0.5': {}
 
@@ -12096,8 +12106,6 @@ snapshots:
       vue: 3.5.10(typescript@5.9.3)
 
   '@vue/shared@3.5.10': {}
-
-  '@xmldom/xmldom@0.8.10': {}
 
   '@xmldom/xmldom@0.9.12': {}
 
@@ -13613,7 +13621,7 @@ snapshots:
 
   estree-util-attach-comments@3.0.0:
     dependencies:
-      '@types/estree': 1.0.5
+      '@types/estree': 1.0.9
 
   estree-util-build-jsx@3.0.1:
     dependencies:
@@ -13632,7 +13640,7 @@ snapshots:
 
   estree-util-value-to-estree@3.1.2:
     dependencies:
-      '@types/estree': 1.0.5
+      '@types/estree': 1.0.9
 
   estree-util-visit@2.0.0:
     dependencies:
@@ -14023,21 +14031,10 @@ snapshots:
     dependencies:
       '@types/hast': 3.0.4
       devlop: 1.1.0
-      hast-util-from-parse5: 8.0.1
+      hast-util-from-parse5: 8.0.3
       parse5: 7.1.2
       vfile: 6.0.1
       vfile-message: 4.0.2
-
-  hast-util-from-parse5@8.0.1:
-    dependencies:
-      '@types/hast': 3.0.4
-      '@types/unist': 3.0.2
-      devlop: 1.1.0
-      hastscript: 8.0.0
-      property-information: 6.5.0
-      vfile: 6.0.1
-      vfile-location: 5.0.2
-      web-namespaces: 2.0.1
 
   hast-util-from-parse5@8.0.3:
     dependencies:
@@ -14089,7 +14086,7 @@ snapshots:
       mdast-util-to-hast: 13.2.0
       parse5: 7.1.2
       unist-util-position: 5.0.0
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
       vfile: 6.0.1
       web-namespaces: 2.0.1
       zwitch: 2.0.4
@@ -14116,12 +14113,12 @@ snapshots:
       nth-check: 2.1.1
       property-information: 6.5.0
       space-separated-tokens: 2.0.2
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
       zwitch: 2.0.4
 
   hast-util-to-estree@3.1.0:
     dependencies:
-      '@types/estree': 1.0.5
+      '@types/estree': 1.0.9
       '@types/estree-jsx': 1.0.5
       '@types/hast': 3.0.4
       comma-separated-tokens: 2.0.3
@@ -14156,7 +14153,7 @@ snapshots:
 
   hast-util-to-jsx-runtime@2.3.0:
     dependencies:
-      '@types/estree': 1.0.5
+      '@types/estree': 1.0.9
       '@types/hast': 3.0.4
       '@types/unist': 3.0.2
       comma-separated-tokens: 2.0.3
@@ -14206,10 +14203,10 @@ snapshots:
       mdast-util-phrasing: 4.1.0
       mdast-util-to-hast: 13.2.0
       mdast-util-to-string: 4.0.0
-      rehype-minify-whitespace: 6.0.0
+      rehype-minify-whitespace: 6.0.0(patch_hash=d34q2bemmt4pwm3dlzb2nmw3fe)
       trim-trailing-lines: 2.1.0
       unist-util-position: 5.0.0
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
 
   hast-util-to-parse5@8.0.1:
     dependencies:
@@ -14544,7 +14541,7 @@ snapshots:
 
   is-reference@3.0.2:
     dependencies:
-      '@types/estree': 1.0.5
+      '@types/estree': 1.0.9
 
   is-reference@3.0.3:
     dependencies:
@@ -14905,10 +14902,6 @@ snapshots:
 
   marked@17.0.6: {}
 
-  mathml-to-latex@1.4.1:
-    dependencies:
-      '@xmldom/xmldom': 0.8.10
-
   mathml-to-latex@1.8.0:
     dependencies:
       '@xmldom/xmldom': 0.9.12
@@ -14928,7 +14921,7 @@ snapshots:
       mdast-util-to-markdown: 2.1.0
       parse-entities: 4.0.1
       stringify-entities: 4.0.4
-      unist-util-visit-parents: 6.0.1
+      unist-util-visit-parents: 6.1.0
     transitivePeerDependencies:
       - supports-color
 
@@ -14937,7 +14930,7 @@ snapshots:
       '@types/mdast': 4.0.4
       escape-string-regexp: 5.0.0
       unist-util-is: 6.0.0
-      unist-util-visit-parents: 6.0.1
+      unist-util-visit-parents: 6.1.0
 
   mdast-util-from-markdown@2.0.1:
     dependencies:
@@ -15099,7 +15092,7 @@ snapshots:
       micromark-util-sanitize-uri: 2.0.0
       trim-lines: 3.0.1
       unist-util-position: 5.0.0
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
       vfile: 6.0.1
 
   mdast-util-to-markdown@2.1.0:
@@ -15110,7 +15103,7 @@ snapshots:
       mdast-util-phrasing: 4.1.0
       mdast-util-to-string: 4.0.0
       micromark-util-decode-string: 2.0.0
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
       zwitch: 2.0.4
 
   mdast-util-to-string@4.0.0:
@@ -15252,7 +15245,7 @@ snapshots:
 
   micromark-extension-mdx-expression@3.0.0:
     dependencies:
-      '@types/estree': 1.0.5
+      '@types/estree': 1.0.9
       devlop: 1.1.0
       micromark-factory-mdx-expression: 2.0.2
       micromark-factory-space: 2.0.0
@@ -15264,7 +15257,7 @@ snapshots:
   micromark-extension-mdx-jsx@3.0.1:
     dependencies:
       '@types/acorn': 4.0.6
-      '@types/estree': 1.0.5
+      '@types/estree': 1.0.9
       devlop: 1.1.0
       estree-util-is-identifier-name: 3.0.0
       micromark-factory-mdx-expression: 2.0.2
@@ -15281,7 +15274,7 @@ snapshots:
 
   micromark-extension-mdxjs-esm@3.0.0:
     dependencies:
-      '@types/estree': 1.0.5
+      '@types/estree': 1.0.9
       devlop: 1.1.0
       micromark-core-commonmark: 2.0.1
       micromark-util-character: 2.1.0
@@ -15317,7 +15310,7 @@ snapshots:
 
   micromark-factory-mdx-expression@2.0.2:
     dependencies:
-      '@types/estree': 1.0.5
+      '@types/estree': 1.0.9
       devlop: 1.1.0
       micromark-factory-space: 2.0.0
       micromark-util-character: 2.1.0
@@ -15382,7 +15375,7 @@ snapshots:
   micromark-util-events-to-acorn@2.0.2:
     dependencies:
       '@types/acorn': 4.0.6
-      '@types/estree': 1.0.5
+      '@types/estree': 1.0.9
       '@types/unist': 3.0.2
       devlop: 1.1.0
       estree-util-visit: 2.0.0
@@ -15580,8 +15573,6 @@ snapshots:
   nanoid@3.3.7: {}
 
   nanostores@1.4.2: {}
-
-  ncp@2.0.0: {}
 
   negotiator@0.6.3: {}
 
@@ -15958,7 +15949,7 @@ snapshots:
 
   periscopic@3.1.0:
     dependencies:
-      '@types/estree': 1.0.5
+      '@types/estree': 1.0.9
       estree-walker: 3.0.3
       is-reference: 3.0.2
 
@@ -16332,7 +16323,7 @@ snapshots:
       hast-util-heading-rank: 3.0.0
       hast-util-is-element: 3.0.0
       unified: 11.0.5
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
 
   rehype-class-names@1.0.14:
     dependencies:
@@ -16343,9 +16334,9 @@ snapshots:
 
   rehype-harden@1.1.8:
     dependencies:
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
 
-  rehype-minify-whitespace@6.0.0:
+  rehype-minify-whitespace@6.0.0(patch_hash=d34q2bemmt4pwm3dlzb2nmw3fe):
     dependencies:
       '@types/hast': 3.0.4
       hast-util-embedded: 3.0.0
@@ -16370,7 +16361,7 @@ snapshots:
       github-slugger: 2.0.0
       hast-util-heading-rank: 3.0.0
       hast-util-to-string: 3.0.0
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
 
   remark-directive@3.0.0:
     dependencies:
@@ -16517,6 +16508,14 @@ snapshots:
       glob: 10.4.5
 
   robust-predicates@3.0.3: {}
+
+  rollup-plugin-dts@6.1.1(rollup@4.18.1)(typescript@5.5.3):
+    dependencies:
+      magic-string: 0.30.21
+      rollup: 4.18.1
+      typescript: 5.5.3
+    optionalDependencies:
+      '@babel/code-frame': 7.29.7
 
   rollup-plugin-inject@3.0.2:
     dependencies:
@@ -16889,8 +16888,8 @@ snapshots:
       remend: 1.3.0
       tailwind-merge: 3.6.0
       unified: 11.0.5
-      unist-util-visit: 5.0.0
-      unist-util-visit-parents: 6.0.1
+      unist-util-visit: 5.2.0
+      unist-util-visit-parents: 6.1.0
     transitivePeerDependencies:
       - supports-color
 
@@ -16912,8 +16911,8 @@ snapshots:
       remend: 1.3.0
       tailwind-merge: 3.6.0
       unified: 11.0.5
-      unist-util-visit: 5.0.0
-      unist-util-visit-parents: 6.0.1
+      unist-util-visit: 5.2.0
+      unist-util-visit-parents: 6.1.0
     transitivePeerDependencies:
       - supports-color
 
@@ -17380,7 +17379,7 @@ snapshots:
     dependencies:
       '@types/unist': 3.0.2
       unist-util-is: 6.0.0
-      unist-util-visit-parents: 6.0.1
+      unist-util-visit-parents: 6.1.0
 
   unist-util-find-after@5.0.0:
     dependencies:
@@ -17402,7 +17401,7 @@ snapshots:
   unist-util-remove-position@5.0.0:
     dependencies:
       '@types/unist': 3.0.2
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
 
   unist-util-stringify-position@3.0.3:
     dependencies:
@@ -17412,16 +17411,16 @@ snapshots:
     dependencies:
       '@types/unist': 3.0.2
 
-  unist-util-visit-parents@6.0.1:
+  unist-util-visit-parents@6.1.0:
     dependencies:
       '@types/unist': 3.0.2
       unist-util-is: 6.0.0
 
-  unist-util-visit@5.0.0:
+  unist-util-visit@5.2.0:
     dependencies:
       '@types/unist': 3.0.2
       unist-util-is: 6.0.0
-      unist-util-visit-parents: 6.0.1
+      unist-util-visit-parents: 6.1.0
 
   universalify@0.1.2: {}
 
@@ -17556,7 +17555,7 @@ snapshots:
     dependencies:
       esbuild: 0.21.5
       postcss: 8.4.47
-      rollup: 4.18.1
+      rollup: 4.62.4
     optionalDependencies:
       '@types/node': 20.14.10
       fsevents: 2.3.3
@@ -17675,7 +17674,7 @@ snapshots:
       twoslash: 0.2.12(typescript@5.9.3)
       ua-parser-js: 1.0.39
       unified: 11.0.5
-      unist-util-visit: 5.0.0
+      unist-util-visit: 5.2.0
       vite: 5.3.3(@types/node@20.14.10)(lightningcss@1.32.0)
     transitivePeerDependencies:
       - '@types/node'
@@ -17738,7 +17737,7 @@ snapshots:
       hast-util-to-mdast: 10.1.0
       hast-util-to-string: 3.0.1
       hast-util-to-text: 4.0.2
-      mathml-to-latex: 1.4.1
+      mathml-to-latex: 1.8.0
       mdast-util-gfm: 3.0.0
       mdast-util-math: 3.0.0
       mdast-util-to-markdown: 2.1.0
