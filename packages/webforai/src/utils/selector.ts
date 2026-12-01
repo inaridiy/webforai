@@ -31,7 +31,8 @@ export interface Selector {
 	readonly alternatives: Complex[];
 }
 
-const IDENT = /^-?[_a-zA-Z -￿][-_a-zA-Z0-9 -￿]*/;
+/** A CSS identifier without escapes: ASCII letters, digits, `-`, `_` and any non-ASCII character from U+00A0. */
+const IDENT = /^-?[_a-zA-Z\u00a0-\uffff][-_a-zA-Z0-9\u00a0-\uffff]*/;
 
 const fail = (source: string, rest: string): never => {
 	throw new Error(`Unsupported selector "${source}" at "${rest}"`);

@@ -21,4 +21,4 @@ Faster and smaller, with the same Markdown on the evaluation corpus:
 - The package declares `"sideEffects": false`, and `defineSelectorAdapter`'s full CSS selector
   engine is bundled only when you import it.
 
-Bundled code's licenses are listed in `THIRD_PARTY_NOTICES.md`; all are MIT or ISC.
+Bundled code's licenses are listed in `THIRD_PARTY_NOTICES.md`; all are MIT, ISC or BSD-2-Clause.

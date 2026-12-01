@@ -7,14 +7,19 @@ import { Parser } from "../vendor/htmlparser2/Parser";
  *
  * It reproduces what conversion relied on from the parse5 path: fragment semantics (`html`,
  * `head` and `body` vanish, their contents stay in place), element properties built by the same
- * hastscript calls (`h` for HTML, `s` inside SVG), CR and CRLF read as LF, adjacent text merged into one node, the newline
- * right after `<pre>`/`<textarea>`/`<listing>` dropped, bounded nesting (elements deeper than
- * `maxDepth` are unwrapped, line-level ones leaving a newline), the implied `tbody` parse5 puts
- * around rows written directly in a `table`, and the implied end tags the spec generates beyond the
- * innermost element (a new `li`, `dd`, `td` or `tr` closes the open one past an unclosed `p`; block
- * tags close an open `p`; links and `nobr` do not nest). Not reproduced: foster parenting and the
- * adoption agency's reopening of formatting elements (`<p><b>x<div>y` leaves `y` outside the `b`).
- * The tests compare trees with parse5 case by case.
+ * hastscript calls (`h` for HTML, `s` inside SVG), CR and CRLF read as LF, adjacent text merged into
+ * one node, the newline right after `<pre>`/`<textarea>`/`<listing>` dropped, U+0000 dropped or
+ * replaced, bounded nesting (elements deeper than `maxDepth` are unwrapped, line-level ones leaving
+ * a newline), the implied `tbody` and `tr` parse5 puts around rows and cells written directly in a
+ * table, foster parenting of text and non-table elements met in table context (moved before the
+ * table), and the implied end tags the spec generates beyond the innermost element (a new `li`,
+ * `dd`, `td` or `tr` closes the open one past an unclosed `p`; block tags close an open `p`; links
+ * and `nobr` do not nest), whose elements' own end tags then close nothing.
+ *
+ * Not reproduced: the adoption agency's reopening of formatting elements (`<p><b>x<div>y` leaves
+ * `y` outside the `b`), and the raw text content of `iframe`, `noembed`, `noframes` and
+ * `plaintext`, which the tokenizer reads as markup (only `script`, `style`, `xmp`, `title` and
+ * `textarea` are raw text or RCDATA to it). The tests compare trees with parse5 case by case.
  */
 
 const TRANSPARENT = new Set(["html", "head", "body"]);
