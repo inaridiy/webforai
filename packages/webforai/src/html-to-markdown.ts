@@ -12,6 +12,20 @@ export type { HtmlToMarkdownOptions, HtmlToMarkdownResult };
 
 /**
  * Converts HTML or HAST to Markdown, also returning the page's metadata.
+ *
+ * Useful when the metadata is wanted as data rather than as front matter — for indexing, or to
+ * decide what to do with a page before converting it.
+ *
+ * @param htmlOrHast - The HTML string or HAST tree to convert.
+ * @param options - {@link HtmlToMarkdownOptions} to customize the conversion.
+ *
+ * @example
+ * ```ts
+ * import { htmlToMarkdownWithMetadata } from "webforai";
+ *
+ * const { markdown, metadata } = htmlToMarkdownWithMetadata(html, { url });
+ * console.log(metadata.title, metadata.author);
+ * ```
  */
 export const htmlToMarkdownWithMetadata = (
 	htmlOrHast: string | Hast,
@@ -20,6 +34,20 @@ export const htmlToMarkdownWithMetadata = (
 
 /**
  * Converts HTML or HAST to a Markdown string.
+ *
+ * @param htmlOrHast - The HTML string or HAST tree to convert.
+ * @param options - {@link HtmlToMarkdownOptions} to customize the conversion.
+ * @returns The Markdown string.
+ *
+ * @example
+ * ```ts
+ * import { htmlToMarkdown } from "webforai";
+ *
+ * const html = "<h1>Hello, world!</h1>";
+ * const markdown = htmlToMarkdown(html);
+ *
+ * console.log(markdown); // Output: "# Hello, world!"
+ * ```
  */
 export const htmlToMarkdown = (htmlOrHast: string | Hast, options?: HtmlToMarkdownOptions): string =>
 	htmlToMarkdownWithMetadata(htmlOrHast, options).markdown;

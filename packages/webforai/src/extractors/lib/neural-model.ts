@@ -454,7 +454,6 @@ interface PreparedV4 {
 	pageAttn: Dense;
 	fuse: Dense;
 	outMain: Dense;
-	outComment?: Dense;
 	layers: Layer[][];
 }
 
@@ -498,7 +497,6 @@ const prepare = (model: NeuralModel): Prepared => {
 			pageAttn: m("page_attn.weight"),
 			fuse: m("fuse.0.weight"),
 			outMain: m("out_main.weight"),
-			outComment: model.matrices["out_comment.weight"] ? m("out_comment.weight") : undefined,
 			layers: decodeLayers(model),
 		};
 		prepared.set(model, result);
@@ -617,7 +615,7 @@ const fuseContextV4 = (blocks: TextBlock[], blockVectors: Float32Array, p: Prepa
 	const count = blocks.length;
 	const hidden = model.hidden;
 	const globalVec = computeGlobalContext(blockVectors, count, hidden, p.pageAttn, model.vectors["page_attn.bias"]);
-	const groups = model.hasTree ? domTreeGroups(blocks) : undefined;
+	const groups = model.hasTree ? domTreeGroups(blocks, false) : undefined;
 	const sibPool = groups ? groupMeanPool(blockVectors, count, hidden, groups.sib) : blockVectors;
 	const p1Pool = groups ? groupMeanPool(blockVectors, count, hidden, groups.par) : undefined;
 	const p2Pool = groups ? groupMeanPool(blockVectors, count, hidden, groups.gpar) : undefined;

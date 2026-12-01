@@ -215,32 +215,46 @@ const MATH_IMAGE_CLASS = /^(?:latex|tex|math|mwe-math)/i;
 
 const SMALL_IMAGE_MAX_PX = 32;
 const AVATAR_IMAGE_MAX_PX = 48;
+const EMOJI_IMAGE = /(?:^|\b)(?:emoji|wp-smiley|twemoji)(?:\b|$)/i;
 
 const parsePx = (value: string | undefined): number | undefined => {
 	if (!value) {
 		return undefined;
 	}
 	const trimmed = value.trim();
-	if (trimmed.endsWith("%")) {
+	// Only bare numbers or explicit `px` values are pixel dimensions; `%`, `em`, `rem`, `vw` are not.
+	const match = /^(\d+(?:\.\d+)?)(?:px)?$/i.exec(trimmed);
+	if (!match) {
 		return undefined;
 	}
-	const parsed = Number.parseFloat(trimmed);
+	const parsed = Number.parseFloat(match[1]);
 	return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+};
+
+const parseAttrPx = (node: Element, name: string): number | undefined => {
+	const raw = node.properties?.[name];
+	if (typeof raw === "number") {
+		return Number.isFinite(raw) && raw > 0 ? raw : undefined;
+	}
+	if (typeof raw === "string") {
+		return parsePx(raw);
+	}
+	return undefined;
 };
 
 const imageDimensions = (node: Element): { width?: number; height?: number } => {
 	const style = stringProperty(node, "style") ?? "";
 	const widths = [
-		numericProperty(node, "width"),
-		parsePx(stringProperty(node, "width")),
+		parseAttrPx(node, "width"),
 		parsePx(style.match(STYLE_WIDTH)?.[1]),
-		numericProperty(node, "data-rwidth"),
+		parseAttrPx(node, "data-rwidth"),
+		parseAttrPx(node, "dataRwidth"),
 	].filter((value): value is number => value !== undefined && value > 0);
 	const heights = [
-		numericProperty(node, "height"),
-		parsePx(stringProperty(node, "height")),
+		parseAttrPx(node, "height"),
 		parsePx(style.match(STYLE_HEIGHT)?.[1]),
-		numericProperty(node, "data-rheight"),
+		parseAttrPx(node, "data-rheight"),
+		parseAttrPx(node, "dataRheight"),
 	].filter((value): value is number => value !== undefined && value > 0);
 
 	if (widths.length === 0 && heights.length === 0) {
@@ -255,6 +269,11 @@ const imageDimensions = (node: Element): { width?: number; height?: number } => 
 		width: widths.length > 0 ? Math.min(...widths) : undefined,
 		height: heights.length > 0 ? Math.min(...heights) : undefined,
 	};
+};
+
+const isEmojiImage = (node: Element): boolean => {
+	const src = stringProperty(node, "src") ?? "";
+	return EMOJI_IMAGE.test(`${classList(node).join(" ")} ${src}`);
 };
 
 const isMathImage = (node: Element): boolean => {
@@ -318,20 +337,28 @@ export const dropDecorativeImages = (tree: Hast): void => {
 	});
 
 	const doomed = new Set<Element>();
+	const handleImg = (children: Hast[], index: number, child: Element, heading: boolean, cell: boolean): void => {
+		const alt = (stringProperty(child, "alt") ?? "").trim();
+		if (alt && isEmojiImage(child)) {
+			children[index] = { type: "text", value: alt };
+		} else if (isDecorativeImage(child, heading, cell, srcCounts)) {
+			doomed.add(child);
+		}
+	};
 	const visit = (node: Hast, inHeading: boolean, inTableCell: boolean): void => {
 		if (!("children" in node)) {
 			return;
 		}
-		for (const child of node.children) {
+		const children = node.children as Hast[];
+		for (let i = 0; i < children.length; i++) {
+			const child = children[i];
 			if (!isElement(child)) {
 				continue;
 			}
 			const heading = inHeading || /^h[1-6]$/.test(child.tagName);
 			const cell = inTableCell || child.tagName === "td" || child.tagName === "th";
 			if (child.tagName === "img") {
-				if (isDecorativeImage(child, heading, cell, srcCounts)) {
-					doomed.add(child);
-				}
+				handleImg(children, i, child, heading, cell);
 			} else {
 				visit(child, heading, cell);
 			}
@@ -569,18 +596,74 @@ const CODE_WRAPPER_TAGS = new Set(["div", "figure", "section"]);
 /** Valid fence language token copied from a wrapper attribute. */
 const WRAPPER_ATTR_LANGUAGE = /^[A-Za-z][\w+#.-]{0,31}$/;
 
+/** Natural-language locale tags commonly placed on page wrappers (`<div data-lang="en">`), never code languages. */
+const LOCALE_LANGUAGE_CODES = new Set([
+	"en",
+	"ja",
+	"zh",
+	"ko",
+	"fr",
+	"de",
+	"es",
+	"pt",
+	"it",
+	"ru",
+	"ar",
+	"nl",
+	"sv",
+	"vi",
+	"th",
+	"id",
+	"tr",
+	"uk",
+	"he",
+	"hi",
+	"fa",
+]);
+const BCP47_LOCALE_RE = /^[a-z]{2,3}-[a-z]{2,4}$/i;
+
+const isLocaleCode = (value: string): boolean => {
+	const lower = value.toLowerCase();
+	return LOCALE_LANGUAGE_CODES.has(lower) || BCP47_LOCALE_RE.test(lower);
+};
+
+/** Finds a `<pre>` nested at most `maxDepth` element levels below `root` (true code wrappers only). */
+const findShallowPre = (root: Element, maxDepth: number): Element | undefined => {
+	if (maxDepth <= 0) {
+		return undefined;
+	}
+	for (const child of root.children) {
+		if (!isElement(child)) {
+			continue;
+		}
+		if (child.tagName === "pre") {
+			return child;
+		}
+		const nested = findShallowPre(child, maxDepth - 1);
+		if (nested) {
+			return nested;
+		}
+	}
+	return undefined;
+};
+
 export const readWrapperLanguages = (tree: Hast): void => {
 	walk(tree, (node) => {
 		if (!(isElement(node) && CODE_WRAPPER_TAGS.has(node.tagName))) {
 			return;
 		}
 		const attrLang = (stringProperty(node, "data-lang") ?? stringProperty(node, "data-language"))?.trim();
-		if (attrLang && WRAPPER_ATTR_LANGUAGE.test(attrLang) && !NOT_A_LANGUAGE.has(attrLang.toLowerCase())) {
-			const pre = findElement(node, (element) => element.tagName === "pre");
+		if (
+			attrLang &&
+			WRAPPER_ATTR_LANGUAGE.test(attrLang) &&
+			!NOT_A_LANGUAGE.has(attrLang.toLowerCase()) &&
+			!isLocaleCode(attrLang)
+		) {
+			const pre = findShallowPre(node, 2);
 			if (pre && pre.properties.dataLanguage === undefined) {
 				pre.properties.dataLanguage = attrLang;
 			}
-			return false;
+			// Never halt subtree traversal: inner wrappers may carry their own language attributes or classes.
 		}
 		if (node.tagName !== "div") {
 			return;

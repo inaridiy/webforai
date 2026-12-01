@@ -848,9 +848,9 @@ const assignRepeatedSiblingIds = (blocks: TextBlock[]): Int32Array => {
  * Assigns per-page DOM container IDs (`par`, `gpar`, `ggpar`) and repeated sibling-group IDs
  * (`sib`) for hierarchical neural pooling.
  */
-export const domTreeGroups = (blocks: TextBlock[]): DomTreeGroups => ({
+export const domTreeGroups = (blocks: TextBlock[], includeGgpar = true): DomTreeGroups => ({
 	par: assignAncestorGroupIds(blocks, 1),
 	gpar: assignAncestorGroupIds(blocks, 2),
-	ggpar: assignAncestorGroupIds(blocks, 3),
+	ggpar: includeGgpar ? assignAncestorGroupIds(blocks, 3) : new Int32Array(0),
 	sib: assignRepeatedSiblingIds(blocks),
 });

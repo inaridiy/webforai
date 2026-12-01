@@ -151,11 +151,7 @@ describe("noscript fallbacks", () => {
 describe("presentational roles", () => {
 	// role="presentation" marks decorative structure, not decorative content.
 	it("keeps text inside a role=presentation wrapper", () => {
-		const html = `<html lang="en"><body><article>${filler(
-			40,
-		)}<div role="presentation"><p>Content inside a layout wrapper, with commas.</p></div>${filler(
-			40,
-		)}</article></body></html>`;
+		const html = article('<div role="presentation"><p>Content inside a layout wrapper, with commas.</p></div>');
 		expect(htmlToMarkdown(html)).toContain("Content inside a layout wrapper");
 	});
 });

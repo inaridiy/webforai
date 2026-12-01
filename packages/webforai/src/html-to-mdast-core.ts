@@ -92,5 +92,6 @@ export const htmlToMdastWithDefault = (
 		},
 	});
 
-	return extractMdast(mdast, { pruneExtracted: extractors !== false });
+	const hasExtractors = extractors !== false && !(Array.isArray(extractors) && extractors.length === 0);
+	return extractMdast(mdast, { pruneExtracted: hasExtractors });
 };

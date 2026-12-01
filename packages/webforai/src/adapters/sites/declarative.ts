@@ -11,6 +11,13 @@ import type { Nodes as Hast } from "hast";
 import { defineSelectorAdapter } from "../registry";
 import type { SelectorAdapterSpec, SiteAdapter } from "../types";
 
+/** Exact line match against `signature.meta` (`name=content\n...`), avoiding prefix/substring collisions. */
+const hasMetaLine = (meta: string, line: string): boolean =>
+	meta === line || meta.startsWith(`${line}\n`) || meta.endsWith(`\n${line}`) || meta.includes(`\n${line}\n`);
+
+const hasMetaPrefix = (meta: string, prefix: string): boolean =>
+	meta.startsWith(prefix) || meta.includes(`\n${prefix}`);
+
 /** Widgets that appear inside article bodies on most platforms. */
 const COMMON_NOISE = [
 	".sr-only",
@@ -26,8 +33,8 @@ const SPECS: SelectorAdapterSpec[] = [
 		id: "github",
 		hosts: /(^|\.)github\.com$/,
 		fingerprint: (signature) =>
-			signature.meta.includes("hostname=github.com") ||
-			(signature.classes.has("markdown-body") && signature.meta.includes("og:site_name=github")),
+			hasMetaLine(signature.meta, "hostname=github.com") ||
+			(signature.classes.has("markdown-body") && hasMetaLine(signature.meta, "og:site_name=github")),
 		// Issues and PRs expose a testid; repository landing pages render the README instead.
 		content: ["[data-testid='issue-body']", "article.markdown-body", ".markdown-body"],
 		remove: [
@@ -44,9 +51,10 @@ const SPECS: SelectorAdapterSpec[] = [
 		id: "mdn",
 		hosts: /(^|\.)developer\.mozilla\.org$/,
 		fingerprint: (signature) =>
-			signature.classes.has("main-page-content") ||
 			signature.tags.has("mdn-compat-table-lazy") ||
-			(signature.ids.has("content") && signature.classes.has("layout__content") && signature.meta.includes("mdn")),
+			((signature.classes.has("main-page-content") ||
+				(signature.ids.has("content") && signature.classes.has("layout__content"))) &&
+				(hasMetaLine(signature.meta, "og:site_name=mdn web docs") || signature.meta.includes("developer.mozilla.org"))),
 		content: ["article.main-page-content", "main#content.layout__content", "main#content article"],
 		remove: [
 			"mdn-compat-table-lazy",
@@ -63,7 +71,12 @@ const SPECS: SelectorAdapterSpec[] = [
 	{
 		id: "stackoverflow",
 		hosts: /(^|\.)(stackoverflow\.com|stackexchange\.com|superuser\.com|serverfault\.com|askubuntu\.com)$/,
-		fingerprint: (signature) => signature.ids.has("mainbar") && signature.meta.includes("og:site_name=stack"),
+		fingerprint: (signature) =>
+			signature.ids.has("mainbar") &&
+			(hasMetaPrefix(signature.meta, "og:site_name=stack ") ||
+				hasMetaLine(signature.meta, "og:site_name=super user") ||
+				hasMetaLine(signature.meta, "og:site_name=server fault") ||
+				hasMetaLine(signature.meta, "og:site_name=ask ubuntu")),
 		content: ["#mainbar", ".question, .answer"],
 		remove: [
 			".js-post-menu",
@@ -79,7 +92,7 @@ const SPECS: SelectorAdapterSpec[] = [
 	{
 		id: "npm",
 		hosts: /(^|\.)npmjs\.com$/,
-		fingerprint: (signature) => signature.ids.has("readme") && signature.meta.includes("og:site_name=npm"),
+		fingerprint: (signature) => signature.ids.has("readme") && hasMetaLine(signature.meta, "og:site_name=npm"),
 		content: ["#readme", "#package-tab-readme", "[class*='markdown']"],
 		remove: COMMON_NOISE,
 		minLength: 50,
@@ -87,7 +100,7 @@ const SPECS: SelectorAdapterSpec[] = [
 	{
 		id: "zenn",
 		hosts: /(^|\.)zenn\.dev$/,
-		fingerprint: (signature) => signature.classes.has("znc") && signature.meta.includes("og:site_name=zenn"),
+		fingerprint: (signature) => signature.classes.has("znc") && hasMetaLine(signature.meta, "og:site_name=zenn"),
 		content: [".znc"],
 		remove: COMMON_NOISE,
 		minLength: 50,
@@ -95,7 +108,8 @@ const SPECS: SelectorAdapterSpec[] = [
 	{
 		id: "qiita",
 		hosts: /(^|\.)qiita\.com$/,
-		fingerprint: (signature) => signature.classes.has("it-MdContent") || signature.meta.includes("og:site_name=qiita"),
+		fingerprint: (signature) =>
+			signature.classes.has("it-MdContent") || hasMetaLine(signature.meta, "og:site_name=qiita"),
 		content: [".it-MdContent", "[class*='mdContent']", "article"],
 		remove: [".code-copy", ".fa-link", ".code-lang", ...COMMON_NOISE],
 		minLength: 50,
@@ -104,7 +118,7 @@ const SPECS: SelectorAdapterSpec[] = [
 		id: "medium",
 		hosts: /(^|\.)medium\.com$/,
 		// Medium also powers custom domains; the fingerprint catches those.
-		fingerprint: (signature) => signature.meta.includes("al:android:app_name=medium"),
+		fingerprint: (signature) => hasMetaLine(signature.meta, "al:android:app_name=medium"),
 		content: ["article section", "article", "[data-testid='storyContent']"],
 		remove: ["[data-testid='audioPlayButton']", "[role='separator']", ...COMMON_NOISE],
 		minLength: 200,
@@ -130,7 +144,9 @@ const SPECS: SelectorAdapterSpec[] = [
 		id: "note",
 		hosts: /(^|\.)note\.com$/,
 		fingerprint: (signature) =>
-			signature.classes.has("note-common-styles__textnote-body") || signature.meta.includes("og:site_name=note"),
+			signature.classes.has("note-common-styles__textnote-body") ||
+			hasMetaLine(signature.meta, "og:site_name=note（ノート）") ||
+			hasMetaLine(signature.meta, "og:site_name=note"),
 		content: [".note-common-styles__textnote-body", "[class*='textnote-body']"],
 		remove: COMMON_NOISE,
 		minLength: 50,
@@ -176,7 +192,7 @@ const SPECS: SelectorAdapterSpec[] = [
 	{
 		id: "mastodon",
 		fingerprint: (signature) => signature.classes.has("detailed-status") && signature.classes.has("status__content"),
-		content: [".detailed-status, .status__content"],
+		content: [".detailed-status", ".status__content"],
 		remove: [".detailed-status__meta", ".status__action-bar", ...COMMON_NOISE],
 		minLength: 40,
 	},
@@ -265,7 +281,7 @@ const SPECS: SelectorAdapterSpec[] = [
 		id: "mintlify",
 		fingerprint: (signature) =>
 			signature.ids.has("content-area") &&
-			(signature.classes.has("mdx-content") || signature.meta.includes("mintlify")),
+			(signature.classes.has("mdx-content") || hasMetaLine(signature.meta, "generator=mintlify")),
 		content: ["#content-area .mdx-content", "#content-area"],
 		remove: ["#table-of-contents", ...COMMON_NOISE],
 		minLength: 100,

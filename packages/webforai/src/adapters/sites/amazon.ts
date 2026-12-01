@@ -15,7 +15,9 @@ import { classList, isElement, pruneInPlace, stringProperty } from "../../utils/
 import { removeAll } from "../registry";
 import type { SiteAdapter } from "../types";
 
-const AMAZON_HOST = /(^|\.)amazon\.(com|co\.jp|co\.uk|de|fr|it|es|ca|com\.au|in|com\.br|com\.mx|nl|sg|se|pl|ae|sa)$/;
+const AMAZON_RETAIL_HOST =
+	/^(?:www\.|smile\.|m\.)?amazon\.(?:com|co\.jp|co\.uk|de|fr|it|es|ca|com\.au|in|com\.br|com\.mx|nl|sg|se|pl|ae|sa)$/;
+const AMAZON_PRODUCT_PATH = /\/(?:dp|gp\/product|gp\/aw\/d)\//i;
 
 const SKIP_TEXT_TAGS = new Set(["script", "style", "noscript", "template"]);
 
@@ -137,7 +139,8 @@ export const amazonAdapter: SiteAdapter = {
 			return false;
 		}
 		try {
-			return AMAZON_HOST.test(new URL(url).hostname);
+			const parsed = new URL(url);
+			return AMAZON_RETAIL_HOST.test(parsed.hostname.toLowerCase()) && AMAZON_PRODUCT_PATH.test(parsed.pathname);
 		} catch {
 			return false;
 		}
@@ -178,19 +181,25 @@ export const amazonAdapter: SiteAdapter = {
 			children.push(el("ul", summaryItems));
 		}
 
+		let hasBodySection = false;
+
 		// Feature bullets ("About this item")
 		const bullets = select("#feature-bullets", hast);
 		if (bullets) {
 			stripAmazonNoise(bullets, ["script", "style", "button", ".a-expander-header", "#seeMoreDetailsLink"]);
-			children.push(bullets);
+			if (cleanText(bullets).length > 10) {
+				children.push(bullets);
+				hasBodySection = true;
+			}
 		}
 
-		// Product description & A+ content (Amazon ships several #aplus* containers; pick the richest non-empty one)
-		const description = select("#productDescription", hast);
+		// Product / book description & A+ content (Amazon ships several #aplus* containers; pick the richest non-empty one)
+		const description = select("#productDescription, #bookDescription_feature_div", hast);
 		if (description && cleanText(description).length > 20) {
 			stripAmazonNoise(description, APLUS_NOISE);
 			children.push(el("h2", [txt("Product Description")]));
 			children.push(description);
+			hasBodySection = true;
 		}
 		const aplusCandidates = selectAll("#aplus_feature_div, #aplus, #aplus3p_feature_div, .aplus-v2", hast);
 		let bestAplus: Element | undefined;
@@ -206,14 +215,19 @@ export const amazonAdapter: SiteAdapter = {
 			stripAmazonNoise(bestAplus, APLUS_NOISE);
 			children.push(el("h2", [txt("From the Manufacturer")]));
 			children.push(bestAplus);
+			hasBodySection = true;
 		}
 
 		// Technical specifications
-		const specs = select("#productDetails_techSpec_section_1, #detailBullets_feature_div", hast);
+		const specs = select(
+			"#productDetails_techSpec_section_1, #productDetails_detailBullets_sections1, #detailBullets_feature_div",
+			hast,
+		);
 		if (specs && cleanText(specs).length > 20) {
 			stripAmazonNoise(specs, ["script", "style", "button"]);
 			children.push(el("h2", [txt("Product Details")]));
 			children.push(specs);
+			hasBodySection = true;
 		}
 
 		// Customer reviews
@@ -222,6 +236,11 @@ export const amazonAdapter: SiteAdapter = {
 		if (reviewNodes.length > 0) {
 			children.push(el("h2", [txt("Customer Reviews")]));
 			children.push(...reviewNodes);
+			hasBodySection = true;
+		}
+
+		if (!hasBodySection) {
+			return undefined;
 		}
 
 		return { type: "root", children } satisfies Hast;

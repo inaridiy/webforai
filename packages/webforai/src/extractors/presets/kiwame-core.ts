@@ -518,7 +518,13 @@ const keepFigureCaptions = (kept: Set<Element>, blocks: TextBlock[]): void => {
 			continue;
 		}
 		const fig = enclosingFigure(block.frame);
-		if (fig && keptFigures.has(fig) && (block.text.length === 0 || block.linkChars < block.text.length * 0.7)) {
+		if (
+			fig &&
+			keptFigures.has(fig) &&
+			block.text.length <= 400 &&
+			!enclosingTable(block.frame).table &&
+			(block.text.length === 0 || block.linkChars < block.text.length * 0.7)
+		) {
 			kept.add(block.owner);
 		}
 	}
