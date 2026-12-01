@@ -98,11 +98,30 @@ const TABLE_CONTENT = new Set([
 const NESTED_TABLE_SCOPE = new Set(["td", "th", "caption", "template", "html"]);
 
 /** An element as hast-util-from-parse5 builds it; a template's children go to its inert `content`. */
+/** The spec's tokenizer reads U+0000 in tag and attribute names, attribute values and comments as U+FFFD. */
+const NUL = /\0/g;
+const replaceNul = (value: string): string => (value.includes("\0") ? value.replace(NUL, "\uFFFD") : value);
+
+/** Raw text and RCDATA elements, whose U+0000 the spec's tokenizer replaces rather than the tree builder dropping it. */
+const NUL_REPLACED = new Set([
+	"script",
+	"style",
+	"title",
+	"textarea",
+	"xmp",
+	"iframe",
+	"noembed",
+	"noframes",
+	"plaintext",
+]);
+/** MathML elements whose text follows the HTML rules. */
+const MATHML_TEXT = new Set(["mi", "mo", "mn", "ms", "mtext"]);
+
 const buildElement = (name: string, attributes: Record<string, string>, inSvg: boolean): Element => {
 	const properties: Record<string, string> = {};
 	for (const key in attributes) {
 		if (!own.call(Object.prototype, key)) {
-			properties[key] = attributes[key] as string;
+			properties[replaceNul(key)] = replaceNul(attributes[key] as string);
 		}
 	}
 	const element = (inSvg ? s(name, properties) : h(name, properties)) as Element;
@@ -258,6 +277,22 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 		}
 	};
 
+	/**
+	 * Text with U+0000 as the spec builds it: dropped in HTML content, U+FFFD in raw text and
+	 * RCDATA elements and in SVG and MathML content (outside their HTML integration points).
+	 */
+	const textNul = (value: string): string => {
+		const node = current();
+		if (node.type !== "element") {
+			return value.replace(NUL, "");
+		}
+		const foreign = svg
+			? node.tagName !== "desc" && node.tagName !== "title"
+			: !MATHML_TEXT.has(node.tagName) &&
+				parents.some((parent) => parent.type === "element" && parent.tagName === "math");
+		return value.replace(NUL, foreign || NUL_REPLACED.has(node.tagName) ? "\uFFFD" : "");
+	};
+
 	/** In table context (inside a table but not a cell), where foster-parented content goes: before the table. */
 	const fosterSlot = (): { parent: Parent; table: Element } | undefined => {
 		const node = current();
@@ -401,7 +436,7 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 			onopentag(rawName, attributes) {
 				dropNewline = undefined;
 				// `<image>` is an alias of `<img>` in HTML, but a real element inside SVG.
-				const name = rawName === "image" && !svg ? "img" : rawName;
+				const name = rawName === "image" && !svg ? "img" : replaceNul(rawName);
 				if (skipsTag(name)) {
 					return;
 				}
@@ -440,7 +475,7 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 				}
 			},
 			ontext(text) {
-				let value = text;
+				let value = text.includes("\0") ? textNul(text) : text;
 				if (dropNewline && current() === dropNewline && dropNewline.children.length === 0 && value.startsWith("\n")) {
 					value = value.slice(1);
 				}
@@ -473,13 +508,13 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 			},
 			oncomment(value) {
 				dropNewline = undefined;
-				(current().children as ElementContent[]).push({ type: "comment", value });
+				(current().children as ElementContent[]).push({ type: "comment", value: replaceNul(value) });
 			},
 			onprocessinginstruction(name, data) {
 				// `<?…>` is a bogus comment in HTML; only the doctype is dropped, as fragment parsing does.
 				if (name.toLowerCase() !== "!doctype") {
 					dropNewline = undefined;
-					(current().children as ElementContent[]).push({ type: "comment", value: data });
+					(current().children as ElementContent[]).push({ type: "comment", value: replaceNul(data) });
 				}
 			},
 		},

@@ -67,6 +67,15 @@ describe("parseHtml matches parse5 where conversion depends on it", () => {
 		"end tags of ignored start tags close nothing":
 			"<div><td>x<span>y</td>z</div><div><image>x<span>y</image>z</div><div><bgsound>x<span>y</bgsound>z</div>",
 		"document wrapper end tags close nothing": "<body><div>x</body>y<html><head></head><body><span>a</html>b",
+		"a comment ends at --!> as well as -->":
+			"<p>a<!-- foo --!>b</p><p>c</p><!--d--!-->e<!--f--!x-->g<!--h--!--!>i<!--j--!",
+		"a comment the input ends in leaves out the dashes read toward its end": "<p>x<!--a--",
+		"</script> inside <!-- <script> belongs to the script":
+			"<script><!-- <script></script> --></script><p>after</p><script><!--<SCRIPT >x</Script\n>y--></script>z",
+		"an ordinary commented-out script still ends at </script>":
+			"<script><!-- x //--></script><p>a</p><script>a<!--b</script>c<script><!--<scripts>x</script>y",
+		"U+0000 is dropped from HTML text and replaced elsewhere, as the spec does":
+			'a\0b<pre>a\0b</pre><code>a\0b</code><textarea>a\0b</textarea><title>a\0b</title><script>a\0b</script><style>a\0b</style><svg><text>a\0b</text></svg><math><mi>a\0b</mi><mrow>a\0b</mrow></math><p title="a\0b" a\0b=1>x</p><!--a\0b--><a\0b>x</a\0b><table>a\0b</table>',
 		"tag and attribute names that collide with Object.prototype":
 			'<constructor constructor="1">b</constructor><div><tostring>x</tostring></div><table><valueof>y</valueof><tr><td><hasownproperty>z</table><dl><constructor>w</dl><math><constructor>v</constructor></math>',
 	};

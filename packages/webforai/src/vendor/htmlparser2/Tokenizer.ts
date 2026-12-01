@@ -1,6 +1,6 @@
 // Vendored from htmlparser2 10.1.0 (MIT, see THIRD_PARTY_NOTICES.md): https://github.com/fb55/htmlparser2/blob/master/src/Tokenizer.ts
-// Modified: this header, the import path below, CDATA outside foreign content and entities in
-// `textarea` (marked "webforai").
+// Modified: this header, the import path below, CDATA outside foreign content, entities in
+// `textarea`, comments ended by `--!>` and the script data double-escaped state (marked "webforai").
 // Vendored rather than imported because the package entry point pulls in domutils,
 // dom-serializer and a second copy of entities (about 75 KB minified) that bundlers do not drop.
 import {
@@ -236,6 +236,17 @@ export default class Tokenizer {
 
     private currentSequence: Uint8Array = undefined!;
     private sequenceIndex = 0;
+    /** webforai: a comment has read `--!`, which ends it if `>` follows. */
+    private commentBang = false;
+    /**
+     * webforai: the HTML spec's script data escape states, read up to `scriptScanIndex` of the
+     * script that starts at `scriptSectionStart`: 0 plain, 1 escaped (after `<!--`), 2 double
+     * escaped (`<script>` inside `<!--`), where `</script>` does not end the script.
+     */
+    private scriptEscape = 0;
+    private scriptDashes = 0;
+    private scriptScanIndex = -1;
+    private scriptSectionStart = -1;
     private stateSpecialStartSequence(c: number): void {
         const isEnd = this.sequenceIndex === this.currentSequence.length;
         const isMatch = isEnd
@@ -259,8 +270,12 @@ export default class Tokenizer {
     /** Look for an end tag. For <title> tags, also decode entities. */
     private stateInSpecialTag(c: number): void {
         if (this.sequenceIndex === this.currentSequence.length) {
-            if (c === CharCodes.Gt || isWhitespace(c)) {
-                const endOfText = this.index - this.currentSequence.length;
+            const endOfText = this.index - this.currentSequence.length;
+            if (
+                (c === CharCodes.Gt || isWhitespace(c)) &&
+                // webforai: inside `<!-- <script>`, `</script>` belongs to the script's text.
+                !(this.currentSequence === Sequences.ScriptEnd && this.scriptDoubleEscapedAt(endOfText))
+            ) {
 
                 if (this.sectionStart < endOfText) {
                     // Spoof the index so that reported locations match up.
@@ -296,6 +311,66 @@ export default class Tokenizer {
             // If we see a `<`, set the sequence index to 1; useful for eg. `<</script>`.
             this.sequenceIndex = Number(c === CharCodes.Lt);
         }
+    }
+
+    /**
+     * webforai: whether the script text from its start up to `end` leaves the spec's tokenizer in
+     * the script data double-escaped state. Reads on from where the previous call stopped, so a
+     * script is read once however many `</script>` it holds.
+     */
+    private scriptDoubleEscapedAt(end: number): boolean {
+        if (this.scriptSectionStart !== this.sectionStart || this.scriptScanIndex > end) {
+            this.scriptSectionStart = this.sectionStart;
+            this.scriptScanIndex = this.sectionStart;
+            this.scriptEscape = 0;
+            this.scriptDashes = 0;
+        }
+        const at = (index: number): number =>
+            index >= this.offset && index - this.offset < this.buffer.length
+                ? this.buffer.charCodeAt(index - this.offset)
+                : -1;
+        /** Whether `script` (any case) followed by whitespace, `/` or `>` starts at `index`. */
+        const scriptWord = (index: number): boolean => {
+            for (let offset = 2; offset < Sequences.ScriptEnd.length; offset++) {
+                if ((at(index + offset - 2) | 0x20) !== Sequences.ScriptEnd[offset]) {
+                    return false;
+                }
+            }
+            return isEndOfTagSection(at(index + Sequences.ScriptEnd.length - 2));
+        };
+        let index = Math.max(this.scriptScanIndex, this.offset);
+        while (index < end) {
+            const c = at(index);
+            if (this.scriptEscape > 0 && c === CharCodes.Dash) {
+                this.scriptDashes++;
+                index++;
+                continue;
+            }
+            if (this.scriptEscape > 0 && c === CharCodes.Gt && this.scriptDashes >= 2) {
+                this.scriptEscape = 0;
+            } else if (c === CharCodes.Lt) {
+                if (
+                    this.scriptEscape === 0 &&
+                    at(index + 1) === CharCodes.ExclamationMark &&
+                    at(index + 2) === CharCodes.Dash &&
+                    at(index + 3) === CharCodes.Dash
+                ) {
+                    this.scriptEscape = 1;
+                    this.scriptDashes = 2;
+                    index += 4;
+                    continue;
+                }
+                if (this.scriptEscape === 1 && scriptWord(index + 1)) {
+                    this.scriptEscape = 2;
+                } else if (this.scriptEscape === 2 && at(index + 1) === CharCodes.Slash && scriptWord(index + 2)) {
+                    this.scriptEscape = 1;
+                }
+            }
+            this.scriptDashes = 0;
+            index++;
+        }
+        this.scriptScanIndex = index;
+        return this.scriptEscape === 2;
     }
 
     private stateCDATASequence(c: number): void {
@@ -353,6 +428,28 @@ export default class Tokenizer {
      * - All characters but the start character of the sequence can be skipped.
      */
     private stateInCommentLike(c: number): void {
+        // webforai: `--!>` ends a comment too (the spec's comment end bang state).
+        if (this.commentBang) {
+            this.commentBang = false;
+            if (c === CharCodes.Gt) {
+                this.cbs.oncomment(this.sectionStart, this.index, 3);
+                this.sequenceIndex = 0;
+                this.sectionStart = this.index + 1;
+                this.state = State.Text;
+                return;
+            }
+            // `--!-` has read one dash of a new end; anything else returns to the comment.
+            this.sequenceIndex = c === CharCodes.Dash ? 1 : 0;
+            return;
+        }
+        if (
+            c === CharCodes.ExclamationMark &&
+            this.sequenceIndex === 2 &&
+            this.currentSequence === Sequences.CommentEnd
+        ) {
+            this.commentBang = true;
+            return;
+        }
         if (c === this.currentSequence[this.sequenceIndex]) {
             if (++this.sequenceIndex === this.currentSequence.length) {
                 if (this.currentSequence === Sequences.CdataEnd) {
@@ -845,7 +942,10 @@ export default class Tokenizer {
             if (this.currentSequence === Sequences.CdataEnd) {
                 this.cbs.oncdata(this.sectionStart, endIndex, 0);
             } else {
-                this.cbs.oncomment(this.sectionStart, endIndex, 0);
+                // webforai: the spec leaves the dashes (and `!`) read toward an end out of a
+                // comment that the input ends in.
+                const read = this.commentBang ? 3 : Math.min(this.sequenceIndex, 2);
+                this.cbs.oncomment(this.sectionStart, endIndex, read);
             }
         } else if (
             this.state === State.InTagName ||

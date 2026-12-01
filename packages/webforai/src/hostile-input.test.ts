@@ -183,3 +183,15 @@ describe("code blocks built to make language guessing backtrack", () => {
 		}
 	});
 });
+
+describe("U+0000 in the input", () => {
+	it("never reaches the Markdown", () => {
+		const html =
+			"<h1>T\0itle</h1><p>a\0b</p><pre><code>c\0d</code></pre><p title='x\0y'>e</p><table><tr><td>f\0g</td></tr></table>";
+		for (const [mode, run] of Object.entries(modes())) {
+			const markdown = run(html);
+			expect(markdown, mode).not.toContain("\0");
+			expect(markdown, mode).toContain("ab");
+		}
+	});
+});
