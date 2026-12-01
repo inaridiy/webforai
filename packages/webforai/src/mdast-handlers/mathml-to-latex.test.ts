@@ -75,3 +75,54 @@ describe("mathmlToLatex matches mathml-to-latex on its serialized input", () => 
 		expect(mathmlToLatex(math)).toBe("\\left[a;b\\right]");
 	});
 });
+
+describe("mathmlToLatex with names that collide with Object.prototype", () => {
+	it("converts unknown elements named constructor, toString or valueOf like any unknown element", () => {
+		for (const name of ["constructor", "toString", "valueOf", "hasOwnProperty"]) {
+			const math = mathOf(`<math><mrow><${name}>x</${name}><mi>y</mi></mrow></math>`);
+			expect(mathmlToLatex(math), name).toBe(
+				mathmlToLatex(mathOf("<math><mrow><unknown>x</unknown><mi>y</mi></mrow></math>")),
+			);
+		}
+	});
+
+	it("reads properties named constructor or __proto__ as plain attributes", () => {
+		// A computed key: a literal `__proto__` key would set the prototype instead of a property.
+		const proto = "__proto__";
+		const math: Element = {
+			type: "element",
+			tagName: "math",
+			properties: { constructor: "1", [proto]: "2" },
+			children: [
+				{
+					type: "element",
+					tagName: "mtable",
+					properties: { constructor: "1" },
+					children: [
+						{
+							type: "element",
+							tagName: "mtr",
+							properties: {},
+							children: [
+								{
+									type: "element",
+									tagName: "mtd",
+									properties: {},
+									children: [
+										{
+											type: "element",
+											tagName: "mi",
+											properties: { toString: "x" },
+											children: [{ type: "text", value: "a" }],
+										},
+									],
+								},
+							],
+						},
+					],
+				},
+			],
+		};
+		expect(mathmlToLatex(math)).toBe("\\begin{matrix}a\\end{matrix}");
+	});
+});

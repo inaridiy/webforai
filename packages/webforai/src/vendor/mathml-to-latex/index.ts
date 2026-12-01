@@ -4,6 +4,8 @@
 // tree adapters and the `MathMLToLaTeX` class are removed, and `convertTreeToLatex` is exported instead.
 // webforai builds the element trees from HAST (`src/mdast-handlers/mathml-to-latex.ts`), so a formula is
 // no longer serialized to HTML and re-parsed as XML; that round trip was 45 KB of the gzipped bundle.
+// Also modified (marked "webforai"): the tag-name registry and the remaining character and attribute
+// tables are read through `ownLookup`, so names such as `constructor` never resolve to `Object.prototype`.
 
 // During an iterative conversion (see tree-to-latex) every child is converted
 // before its parent and its LaTeX is stored in this memo. While a memo is
@@ -3053,7 +3055,7 @@ class HashUTF8ToLtXConverter {
         if (isAlphanumeric) {
             return char;
         }
-        const accentChar = vowelsWithAccents[char];
+        const accentChar = ownLookup(vowelsWithAccents, char); // webforai: own keys only
         if (accentChar) {
             const lxtCmd = this.convertAccentCharToLtX(accentChar);
             if (lxtCmd) {
@@ -3069,14 +3071,14 @@ class HashUTF8ToLtXConverter {
     }
     convertAccentCharToLtX(char) {
         const { char: vowel, accent } = char;
-        const cmd = accentToLTXCmd[accent];
+        const cmd = ownLookup(accentToLTXCmd, accent); // webforai: own keys only
         if (!cmd) {
             return null;
         }
         return `\\${cmd}{${vowel}}`;
     }
     convertSpecialCharToLtX(char) {
-        const specialFontChar = specialFontChars[char];
+        const specialFontChar = ownLookup(specialFontChars, char); // webforai: own keys only
         if (!specialFontChar) {
             return null;
         }
@@ -4580,7 +4582,7 @@ class MTable {
     }
     /** Checks whether the given boolean flag attribute is present and truthy. */
     _hasFlag(flag) {
-        return !!this._mathmlElement.attributes[flag];
+        return !!ownLookup(this._mathmlElement.attributes, flag); // webforai: own keys only
     }
 }
 
@@ -4837,7 +4839,8 @@ class MathMLElementToLatexConverterAdapter {
     /** @returns a converter instance bound to the wrapped element. */
     toLatexConverter() {
         const { name } = this._mathMLElement;
-        const Converter = fromMathMLElementToLatexConverter[name] || GenericSpacingWrapper;
+        // webforai: own keys only, so a tag named `constructor` or `toString` gets the generic wrapper.
+        const Converter = ownLookup(fromMathMLElementToLatexConverter, name) || GenericSpacingWrapper;
         return new Converter(this._mathMLElement);
     }
 }

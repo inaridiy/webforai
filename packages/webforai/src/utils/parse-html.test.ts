@@ -62,6 +62,8 @@ describe("parseHtml matches parse5 where conversion depends on it", () => {
 			"<title>a &amp; b</title><textarea>&lt;p&gt; &amp;amp;</textarea><xmp>&lt;x&gt;</xmp><script>&lt;</script>",
 		"CDATA in SVG and MathML is text":
 			"<svg><text><![CDATA[a < b]]></text></svg><math><mi><![CDATA[x]]></mi></math><p><![CDATA[c]]>d</p>",
+		"tag and attribute names that collide with Object.prototype":
+			'<constructor constructor="1">b</constructor><div><tostring>x</tostring></div><table><valueof>y</valueof><tr><td><hasownproperty>z</table><dl><constructor>w</dl><math><constructor>v</constructor></math>',
 	};
 	for (const [name, html] of Object.entries(cases)) {
 		it(name, () => {

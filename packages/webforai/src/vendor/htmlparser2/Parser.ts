@@ -322,7 +322,8 @@ export class Parser implements Callbacks {
             }
         }
         this.cbs.onopentagname?.(name);
-        if (this.cbs.onopentag) this.attribs = {};
+        // webforai: no prototype, so an attribute named `__proto__` or `constructor` is an ordinary key.
+        if (this.cbs.onopentag) this.attribs = Object.create(null);
     }
 
     private endOpenTag(isImplied: boolean) {

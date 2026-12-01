@@ -62,17 +62,17 @@ const EXTRA_VOID = new Set(["bgsound", "image"]);
 /** Where a `form` start tag inserts an empty form and continues in the table. */
 const TABLE_CONTEXT = new Set(["table", "tbody", "thead", "tfoot", "tr"]);
 /** For a table-structure start tag, the open elements it belongs in ("clear the stack back to a table context"). */
-const TABLE_CONTEXT_FOR: Record<string, Set<string>> = {
-	tr: new Set(["tbody", "thead", "tfoot", "table"]),
-	td: new Set(["tr", "tbody", "thead", "tfoot", "table"]),
-	th: new Set(["tr", "tbody", "thead", "tfoot", "table"]),
-	tbody: new Set(["table"]),
-	thead: new Set(["table"]),
-	tfoot: new Set(["table"]),
-	caption: new Set(["table"]),
-	colgroup: new Set(["table"]),
-	col: new Set(["colgroup", "table"]),
-};
+const TABLE_CONTEXT_FOR = new Map<string, Set<string>>([
+	["tr", new Set(["tbody", "thead", "tfoot", "table"])],
+	["td", new Set(["tr", "tbody", "thead", "tfoot", "table"])],
+	["th", new Set(["tr", "tbody", "thead", "tfoot", "table"])],
+	["tbody", new Set(["table"])],
+	["thead", new Set(["table"])],
+	["tfoot", new Set(["table"])],
+	["caption", new Set(["table"])],
+	["colgroup", new Set(["table"])],
+	["col", new Set(["colgroup", "table"])],
+]);
 const CELL_BOUNDARY = new Set(["td", "th", "caption", "template", "html"]);
 
 /** Start tags a table context takes as its own; anything else there is foster-parented before the table. */
@@ -148,20 +148,22 @@ const TABLES = new Set(["table"]);
 /**
  * What a start tag closes before it opens, where htmlparser2 (which closes only the innermost
  * element) and the spec differ: `[elements it closes, elements that stop the search]`, in order.
+ * Tag names are untrusted, so every table keyed by them is a `Map` or a `Set`: a plain object
+ * would answer `constructor` or `toString` from `Object.prototype`.
  */
-const CLOSES: Record<string, [Set<string>, Set<string>][]> = {
-	a: [[new Set(["a"]), LINK_SCOPE]],
-	nobr: [[new Set(["nobr"]), new Set(DEFAULT_SCOPE)]],
-	li: [[new Set(["li"]), LIST_ITEM_SCOPE]],
-	dd: [[new Set(["dd", "dt"]), LIST_ITEM_SCOPE]],
-	dt: [[new Set(["dd", "dt"]), LIST_ITEM_SCOPE]],
-	td: [[new Set(["td", "th"]), TABLE_SCOPE]],
-	th: [[new Set(["td", "th"]), TABLE_SCOPE]],
-	tr: [[new Set(["tr"]), TABLE_SCOPE]],
-	tbody: [[new Set(["tbody", "thead", "tfoot"]), TABLE_SCOPE]],
-	thead: [[new Set(["tbody", "thead", "tfoot"]), TABLE_SCOPE]],
-	tfoot: [[new Set(["tbody", "thead", "tfoot"]), TABLE_SCOPE]],
-};
+const CLOSES = new Map<string, [Set<string>, Set<string>][]>([
+	["a", [[new Set(["a"]), LINK_SCOPE]]],
+	["nobr", [[new Set(["nobr"]), new Set(DEFAULT_SCOPE)]]],
+	["li", [[new Set(["li"]), LIST_ITEM_SCOPE]]],
+	["dd", [[new Set(["dd", "dt"]), LIST_ITEM_SCOPE]]],
+	["dt", [[new Set(["dd", "dt"]), LIST_ITEM_SCOPE]]],
+	["td", [[new Set(["td", "th"]), TABLE_SCOPE]]],
+	["th", [[new Set(["td", "th"]), TABLE_SCOPE]]],
+	["tr", [[new Set(["tr"]), TABLE_SCOPE]]],
+	["tbody", [[new Set(["tbody", "thead", "tfoot"]), TABLE_SCOPE]]],
+	["thead", [[new Set(["tbody", "thead", "tfoot"]), TABLE_SCOPE]]],
+	["tfoot", [[new Set(["tbody", "thead", "tfoot"]), TABLE_SCOPE]]],
+]);
 
 /** Elements whose end tag is closed through the adoption agency in the spec. */
 const FORMATTING = new Set("a b big code em font i nobr s small strike strong tt u".split(" "));
@@ -288,7 +290,7 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 	 * puts the row in the table, not in the span.
 	 */
 	const clearToTableContext = (name: string): void => {
-		const context = TABLE_CONTEXT_FOR[name];
+		const context = TABLE_CONTEXT_FOR.get(name);
 		const index = context ? findOpen(context, CELL_BOUNDARY) : undefined;
 		if (index !== undefined) {
 			closeFrom(index, false);
@@ -298,7 +300,7 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 	/** The implied end tags a start tag triggers in the spec (an `<a>` in an `<a>`, a `<dd>` past an open `<p>`, …). */
 	const closeImplied = (name: string): void => {
 		clearToTableContext(name);
-		for (const [targets, boundaries] of CLOSES[name] ?? []) {
+		for (const [targets, boundaries] of CLOSES.get(name) ?? []) {
 			closeNearest(targets, boundaries);
 		}
 		if (CLOSES_P.has(name)) {

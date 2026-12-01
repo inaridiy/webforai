@@ -30,7 +30,9 @@ const attributesOf = (element: Element): Record<string, string> => {
 		if (raw === null || raw === undefined || raw === false || raw === true || Number.isNaN(raw)) {
 			continue;
 		}
-		const info = find(html, key);
+		// `find` answers keys such as `constructor` from `Object.prototype` (no info at all); the
+		// attribute name is then the key itself.
+		const info = (find(html, key) as ReturnType<typeof find> | undefined) ?? { attribute: key, commaSeparated: false };
 		const value = Array.isArray(raw)
 			? (info.commaSeparated ? commas : spaces)(raw.map(String), { padLeft: true })
 			: String(raw);
