@@ -120,7 +120,9 @@ built-ins outside Node-only loaders).
       self-contained declarations, runtimes, bundle sizes), installation page, docs home,
       READMEs; changeset `zero-runtime-dependencies` (minor), with the cherry-picked patch
       changeset folded in.
-- [ ] Final format, lint, typecheck, build, platform and site builds, tests; clean tree.
+- [x] 2026-12-01 Final `format:fix`, `lint:fix`, `typecheck`, `build`, platform and site builds,
+      `test --run` (82 files, 1,273 tests) pass; the tarball repacked from the final commit gives
+      the same install, smoke, `tsc` and size results as above. Verification folders removed.
 
 ## Decision log
 
