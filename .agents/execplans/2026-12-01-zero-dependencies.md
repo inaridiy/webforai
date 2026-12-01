@@ -110,7 +110,8 @@ built-ins outside Node-only loaders).
 - [x] 2026-12-01 `wcxb-test`, once, after every source change (`2e58aed`): F1 0.878 against the
       5.2 release run's 0.879, −0.001 [−0.004, +0.002]; 3 of 511 pages differ (2 down, 1 up);
       recall under 0.5 4.7% (4.5%); no crashes. Not inspected page by page; nothing was changed
-      after it.
+      after it until the audit remediation below, which changed the parser (335 of 13,291 public
+      dev-set trees, 15 dev-set scores): this holdout number predates it and was not rerun.
 - [x] 2026-12-01 `bench:compare --no-summary` at `2e58aed` (load ≈ 1.2; the committed summary
       is left at the 5.2 release run): checks 75/75 (89/89 with the excluded ones), code 737/750,
       tables 24/64, nav leak 4 captures, boilerplate 0, empty 2, all as in 5.2; corpus time
@@ -198,25 +199,50 @@ built-ins outside Node-only loaders).
     `noembed`, `noframes` and `plaintext` are not raw text to it), `IDENT` spelled with escapes,
     a patch changeset for the stalls. The Amazon adapter's selectors were already compiled once
     per distinct source (`compileCached`) and all compile in `selector.test.ts`; left as is.
-  - Verification at `185109a`: `format:fix`, `lint:fix`, `typecheck`, `build`, platform and site
-    builds, `test --run` (84 files, 1,298 tests) pass; corpus outputs 300/300 identical with
-    `eb5befa`'s, from `dist` and from the packed ESM and CommonJS builds. Tarball 1.13 MB packed
-    (1,127,891 B), 3.47 MB unpacked, 52 files; `npm i` adds 1 package, `node_modules` 3.47 MB;
-    ESM and CJS imports of every portable subpath work; `tsc --strict`, `skipLibCheck: false`,
-    no `@types/*`, `.ts`/`.mts`/`.cts`: 0 errors under `bundler`, `node16` and `nodenext`.
-    Browser (esbuild 0.19, `--minify`, gzip default level): `htmlToMarkdown` from `webforai`
-    651 KB / 313 KB, from `webforai/lite` 434 / 162, with `defineSelectorAdapter` 695 / 323,
-    `createPlatformClient` 4.2 / 1.9, `loadHtml` 1.0 / 0.6. Worker with `loaders/fetch`
-    (wrangler 4.120 `deploy --dry-run`): `--minify` 654 / 312 KiB, lite 442 / 165; defaults
-    990 / 358, lite 773 / 210. `gold:eval --sets=wceb,wcxb-dev,webmainbench` (run `zd1201c`; not
-    `wcxb-test`): WCEB 0.8968, WCXB dev 0.8525, WebMainBench 0.8607, the same means as at
-    `2e58aed` and paired −0.000 [−0.000, −0.000] against it (+0.000 [−0.000, +0.000] against
-    `main`); 15 pages differ from `2e58aed` (3 up, 12 down, −0.17 F1 summed), 12 of them now
-    scoring exactly as `main` (parse5), e.g. WCXB dev 0709, whose tree is now parse5's; recall
-    under 0.5 6.37% / 6.41% / 5.01% as before; 0 crashes on 13,291 pages. `bench:compare
-    --no-summary` (load 6.7–8.9): checks 75/75 (89/89), code 737/750, tables 24/64, nav leak 4,
-    boilerplate 0, empty 2, all as before; corpus time 2.85 s. Speed, same method as above:
-    5.2.0 from npm 4.06 s, this branch 2.49 s (−39%); lite 3.18 / 1.60 s.
+  - Follow-ups (`3f07009`, `f386685`): `stripScriptBodies` (applied to documents over 2 MB)
+    had its own script and comment scanner; it now ends a script where the tokenizer does (past
+    `</script>` inside `<!-- <script>`) and a comment at `--!>` too. A fuzz of it against the
+    tokenizer (300,000 strings of script, comment and style tokens, script and style text
+    ignored) found `<script/>` read as markup by the tokenizer itself: HTML ignores the
+    self-closing flag, so `<script src="a.js"/>` starts raw text, as do `<style/>`,
+    `<textarea/>`, `<title/>`, `<xmp/>` (still closed in SVG and MathML); fixed, matching parse5.
+    What remains of that fuzz is end tags with attributes and similar soup, older than this
+    work and reached only past 2 MB. A tag-soup fuzz of the new stack bookkeeping (300,000
+    strings of start, end and self-closing tags over forms, tables, links, `nobr`, `image`,
+    `svg`, `math`, wrappers, lists, headings, with the stack alignment asserted) found no parser
+    failure but one crash downstream, older than the remediation: with the lockfile's
+    `hast-util-to-mdast` an empty `<i>` becomes an empty emphasis, the MDAST filter's cascade
+    removes the root and `htmlToMarkdown` threw (5.2.0 from npm, with a newer converter, gives
+    `""`); an empty root now stands in. 0 failures after. The prototype-key fuzz also checks the
+    outputs for leaked `Object.prototype` values (`native code`, `[object`): none. Checked against
+    5.2.0 from npm: an empty `<q>` gives `""` in both, `a<b> </b>b` gives `a b` in both, and
+    5.2.0's Markdown drops U+0000 from body, `pre` and `code` text as this branch now does.
+    Thresholds: `<b></b>`×10,000 and `<a href>`×10,000 take 31–38 ms warm (best of three) in
+    lite, reader and no-extractor modes (the audit's target was 50 ms), nested empty spans 61–90
+    ms; the test bounds them at 150 ms for loaded CI machines. The 4 s per-payload bound on the
+    n = 50,000 conversions is a single cold run with about 2× headroom here and may need raising
+    on slow CI. The changeset and the embedding page carry the sizes measured below.
+  - Verification at the final source (`f386685`; the commit recording this changes only docs):
+    `format:fix`, `lint:fix`, `typecheck`, `build`, platform and site builds, `test --run` (84
+    files, 1,302 tests) pass; corpus outputs 300/300 identical with `eb5befa`'s, from `dist` and
+    from the packed ESM and CommonJS builds. Tarball 1.13 MB packed (1,129,143 B), 3.48 MB
+    unpacked, 52 files; `npm i` adds 1 package, `node_modules` 3.48 MB; ESM and CJS imports of
+    every portable subpath work; `tsc --strict`, `skipLibCheck: false`, no `@types/*`,
+    `.ts`/`.mts`/`.cts`: 0 errors under `bundler`, `node16` and `nodenext`. Browser (esbuild 0.19,
+    `--minify`, gzip default level): `htmlToMarkdown` from `webforai` 651 KB / 313 KB, from
+    `webforai/lite` 435 / 162, with `defineSelectorAdapter` 695 / 324, `createPlatformClient`
+    4.2 / 1.9, `loadHtml` 1.0 / 0.6. Worker with `loaders/fetch` (wrangler 4.120 `deploy
+    --dry-run`): `--minify` 654 / 313 KiB, lite 443 / 165; defaults 992 / 358, lite 775 / 210.
+    `gold:eval --sets=wceb,wcxb-dev,webmainbench` (not `wcxb-test`), run `zd1201c` at `185109a`
+    and `zd1201d` at `f386685`, identical on every page: WCEB 0.8968, WCXB dev 0.8525,
+    WebMainBench 0.8607, the same means as at `2e58aed` (paired −0.000 [−0.000, −0.000]; against
+    `main` +0.000 [−0.000, +0.000]); 15 pages differ from `2e58aed` (3 up, 12 down, −0.17 F1
+    summed, largest drop WCXB dev 0709 −0.063), 12 of them now scoring exactly as `main`
+    (parse5), 0709 among them, whose tree is now parse5's; recall under 0.5 6.37% / 6.41% /
+    5.01% as before; 0 crashes on 13,291 pages. `bench:compare --no-summary` at `185109a` (load
+    6.7–8.9; the corpus Markdown has not changed since): checks 75/75 (89/89), code 737/750,
+    tables 24/64, nav leak 4, boilerplate 0, empty 2, all as before; corpus time 2.85 s. Speed,
+    same method as above: 5.2.0 from npm 4.06 s, this branch 2.49 s (−39%); lite 3.18 / 1.60 s.
 
 ## Decision log
 

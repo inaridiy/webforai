@@ -70,9 +70,9 @@ built-ins and need neither `process` nor `Buffer` (a bundled entity decoder fall
 - **Node.js** — ESM (`import`) and CommonJS (`require`) builds, with TypeScript declarations
   for both, selected through the package's `exports`.
 - **Cloudflare Workers** — runs without the `nodejs_compat` flag. A Worker that converts pages
-  with `htmlToMarkdown` and `loaders/fetch` uploads about 980 KB (355 KB gzipped) with
-  Wrangler's defaults, 650 KB (310 KB gzipped) with `--minify`; importing `htmlToMarkdown` from
-  `webforai/lite` instead, 765 KB (210 KB gzipped) and 435 KB (165 KB gzipped).
+  with `htmlToMarkdown` and `loaders/fetch` uploads about 990 KB (360 KB gzipped) with
+  Wrangler's defaults, 655 KB (310 KB gzipped) with `--minify`; importing `htmlToMarkdown` from
+  `webforai/lite` instead, 775 KB (210 KB gzipped) and 440 KB (165 KB gzipped).
 - **Browsers** — bundles with esbuild, Vite or any other bundler, with no Node polyfills and no
   export conditions to configure: the build is the same everywhere and decodes HTML entities
   without the DOM.
@@ -84,8 +84,8 @@ webforai 5.3, with 5.2 for comparison:
 
 | What you import | Minified | gzip | 5.2 |
 | --- | ---: | ---: | ---: |
-| `htmlToMarkdown` from `webforai` | 646 KB | 311 KB | 881 KB / 369 KB |
-| `htmlToMarkdown` from `webforai/lite` | 429 KB | 160 KB | 664 KB / 216 KB |
+| `htmlToMarkdown` from `webforai` | 651 KB | 313 KB | 881 KB / 369 KB |
+| `htmlToMarkdown` from `webforai/lite` | 435 KB | 162 KB | 664 KB / 216 KB |
 | `createPlatformClient` from `webforai/platform` | 4 KB | 2 KB | 4 KB / 2 KB |
 | `loadHtml` from `webforai/loaders/fetch` | 1 KB | 1 KB | 1 KB / 1 KB |
 

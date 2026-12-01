@@ -15,9 +15,9 @@ Faster and smaller, with the same Markdown on the evaluation corpus:
   tree-construction rules, instead of `parse5`; MathML is converted to LaTeX straight from the
   tree, without an XML round trip; the built-in site adapters run their selectors on a small
   internal engine, in one pass per adapter. Conversion is about 30% faster.
-- `htmlToMarkdown` in a minified browser bundle: 646 KB / 311 KB gzipped (5.2: 881 / 369);
-  from `webforai/lite`, 429 KB / 160 KB (664 / 216). A Worker with `loaders/fetch`
-  (`wrangler deploy --minify`): 649 KiB / 311 KiB gzipped (925 / 385), lite 437 / 164 (713 / 238).
+- `htmlToMarkdown` in a minified browser bundle: 651 KB / 313 KB gzipped (5.2: 881 / 369);
+  from `webforai/lite`, 435 KB / 162 KB (664 / 216). A Worker with `loaders/fetch`
+  (`wrangler deploy --minify`): 654 KiB / 312 KiB gzipped (925 / 385), lite 443 / 165 (713 / 238).
 - The package declares `"sideEffects": false`, and `defineSelectorAdapter`'s full CSS selector
   engine is bundled only when you import it.
 
