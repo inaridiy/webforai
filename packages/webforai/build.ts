@@ -65,8 +65,18 @@ const common: BuildOptions = {
 	metafile: true,
 };
 
+/**
+ * ESM-only entry points that are not public: each makes esbuild split its module graph into a chunk
+ * of its own, which `"sideEffects": false` lets a consumer's bundler drop when unused.
+ * `defineSelectorAdapter` is the only user of hast-util-select (about 40 KB minified).
+ */
+const SPLIT_ENTRIES: Record<string, string> = {
+	"chunks/define-selector-adapter": "./src/adapters/define-selector-adapter.ts",
+};
+
 const esmOptions: BuildOptions = {
 	...common,
+	entryPoints: { ...ENTRIES, ...SPLIT_ENTRIES },
 	outdir: "./dist",
 	format: "esm",
 	splitting: true,
