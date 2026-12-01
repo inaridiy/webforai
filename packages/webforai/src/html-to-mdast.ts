@@ -3,6 +3,7 @@ import { toMdast } from "hast-util-to-mdast";
 import type { Nodes as Mdast } from "mdast";
 import { parseHtml } from "./utils/parse-html";
 import { resolveStreamedContent } from "./utils/react-streaming";
+import { rescueStructuredEmbeds } from "./utils/structured-embeds";
 
 import { extractMdast } from "./extract-mdast";
 import { type ExtractionReport, type ExtractorSelectors, pipeExtractors } from "./extractors";
@@ -88,6 +89,9 @@ export const htmlToMdast = (htmlOrHast: string | Hast, options?: HtmlToMdastOpti
 	// Content a React server streamed after the shell goes where the browser would put it, before
 	// any extractor sees it as a hidden element at the end of the page.
 	resolveStreamedContent(ownedHast);
+	// Structured embeds (Mermaid diagrams, link cards) stored in iframes or raw containers are
+	// converted to native `<pre>` / `<a>` before sanitization strips `<iframe>`.
+	rescueStructuredEmbeds(ownedHast);
 	const extractedHast = pipeExtractors(
 		{ hast: ownedHast, lang, url, owned: true, report: options?.onExtraction },
 		extractors,
@@ -111,7 +115,7 @@ export const htmlToMdast = (htmlOrHast: string | Hast, options?: HtmlToMdastOpti
 		},
 	});
 
-	const extractedMdast = extractMdast(mdast);
+	const extractedMdast = extractMdast(mdast, { pruneExtracted: options?.extractors !== false });
 
 	return extractedMdast;
 };

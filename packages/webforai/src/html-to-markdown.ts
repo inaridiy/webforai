@@ -201,6 +201,19 @@ const withTitle = (body: string, title: string | undefined): string => {
 		return body;
 	}
 
+	// If the document opens with an H2 matching the page title (e.g. `## Title` or `## **Title**`),
+	// promote it to H1 rather than leaving the document without a top-level heading.
+	const leadingH2 = body.match(/^##\s+(.+)(?:\n|$)/);
+	if (leadingH2) {
+		const headingText = normalizeForCompare(leadingH2[1].replace(/[*_`]/g, ""));
+		const wanted = normalizeForCompare(title);
+		if (headingText === wanted || (wanted.length >= 12 && headingText.includes(wanted))) {
+			return `# ${leadingH2[1].replace(/^\*\*(.+)\*\*$/, "$1")}${body.slice(
+				leadingH2[0].length - (leadingH2[0].endsWith("\n") ? 1 : 0),
+			)}`;
+		}
+	}
+
 	if (mentionsTitle(opening, title)) {
 		return body;
 	}

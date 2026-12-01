@@ -195,6 +195,155 @@ export const dropRepeatedImages = (tree: Hast): void => {
 	}
 };
 
+/** Inline style dimension matchers (`width: 16px`, `height: 16px`). */
+const STYLE_WIDTH = /(?:^|;)\s*width\s*:\s*(\d+(?:\.\d+)?)px\b/i;
+const STYLE_HEIGHT = /(?:^|;)\s*height\s*:\s*(\d+(?:\.\d+)?)px\b/i;
+
+/** Width hints embedded in CDN image URLs (`?w=32`, `&width=24`, `/w:16/`, `/w_24/`). */
+const URL_WIDTH_HINT = /(?:[?&](?:w|width)=|\/(?:w|width)[_:=])(\d+)\b/i;
+
+/** Tracking pixels and 1×1 beacons that carry no visual content. */
+const TRACKING_PIXEL_URL =
+	/scorecardresearch\.com\/p\b|pixel\.wp\.com|doubleclick\.net|facebook\.com\/tr\b|google-analytics\.com|googletagmanager\.com|(?:^|\/)(?:clear|spacer|blank|pixel|1x1|transparent)\.(?:gif|png)(?:[?#]|$)/i;
+
+/** Class or URL patterns for small UI icons, avatars and theme chrome images. */
+const ICON_OR_AVATAR =
+	/(?:^|[-_/])(?:avatar|profile[-_]?image|hatena-id-icon|user[-_]?icon|emoji|favicon|icon)(?:[-_/.]|$)/i;
+
+/** Math/formula images whose alt or class carries LaTeX — never dropped by size. */
+const MATH_IMAGE_CLASS = /^(?:latex|tex|math|mwe-math)/i;
+
+const SMALL_IMAGE_MAX_PX = 32;
+const AVATAR_IMAGE_MAX_PX = 48;
+
+const parsePx = (value: string | undefined): number | undefined => {
+	if (!value) {
+		return undefined;
+	}
+	const trimmed = value.trim();
+	if (trimmed.endsWith("%")) {
+		return undefined;
+	}
+	const parsed = Number.parseFloat(trimmed);
+	return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+};
+
+const imageDimensions = (node: Element): { width?: number; height?: number } => {
+	const style = stringProperty(node, "style") ?? "";
+	const widths = [
+		numericProperty(node, "width"),
+		parsePx(stringProperty(node, "width")),
+		parsePx(style.match(STYLE_WIDTH)?.[1]),
+		numericProperty(node, "data-rwidth"),
+	].filter((value): value is number => value !== undefined && value > 0);
+	const heights = [
+		numericProperty(node, "height"),
+		parsePx(stringProperty(node, "height")),
+		parsePx(style.match(STYLE_HEIGHT)?.[1]),
+		numericProperty(node, "data-rheight"),
+	].filter((value): value is number => value !== undefined && value > 0);
+
+	if (widths.length === 0 && heights.length === 0) {
+		const src = stringProperty(node, "src") ?? "";
+		const hint = parsePx(src.match(URL_WIDTH_HINT)?.[1]);
+		if (hint !== undefined) {
+			widths.push(hint);
+		}
+	}
+
+	return {
+		width: widths.length > 0 ? Math.min(...widths) : undefined,
+		height: heights.length > 0 ? Math.min(...heights) : undefined,
+	};
+};
+
+const isMathImage = (node: Element): boolean => {
+	if (stringProperty(node, "data-latex") || stringProperty(node, "data-math")) {
+		return true;
+	}
+	return classList(node).some((name) => MATH_IMAGE_CLASS.test(name));
+};
+
+/**
+ * Drops tracking pixels, tiny decorative icons and inline author avatars.
+ *
+ * Pages embed 1×1 beacons (e.g. Comscore inside `<noscript>`), 16×16 author avatars next to
+ * usernames (Hatena), and tiny command icons inside headings. Converted to Markdown, each one
+ * adds a noisy `![](https://…)` link with no information. Math images, table status icons, and
+ * 3+ repeated star-rating runs are spared.
+ */
+const withinPx = (width: number | undefined, height: number | undefined, limit: number): boolean =>
+	(width !== undefined && width <= limit) || (height !== undefined && height <= limit);
+
+const isDecorativeImage = (
+	child: Element,
+	inHeading: boolean,
+	inTableCell: boolean,
+	srcCounts: Map<string, number>,
+): boolean => {
+	if (isMathImage(child)) {
+		return false;
+	}
+	const src = stringProperty(child, "src") ?? "";
+	const alt = (stringProperty(child, "alt") ?? "").trim();
+	const { width, height } = imageDimensions(child);
+
+	if (TRACKING_PIXEL_URL.test(src) || withinPx(width, height, 2)) {
+		return true;
+	}
+	if (inTableCell || (!inHeading && src && (srcCounts.get(src) ?? 0) >= 3 && !ICON_OR_AVATAR.test(src))) {
+		return false;
+	}
+
+	const isSmall = withinPx(width, height, SMALL_IMAGE_MAX_PX);
+	const isAvatarSized = withinPx(width, height, AVATAR_IMAGE_MAX_PX);
+	const looksIconOrAvatar = ICON_OR_AVATAR.test(`${classList(child).join(" ")} ${src}`);
+
+	return (
+		(isSmall && (alt === "" || inHeading || looksIconOrAvatar)) ||
+		(isAvatarSized && looksIconOrAvatar && alt === "") ||
+		(inHeading && alt === "" && /\.(?:gif|png|svg)(?:[?#]|$)/i.test(src))
+	);
+};
+
+export const dropDecorativeImages = (tree: Hast): void => {
+	const srcCounts = new Map<string, number>();
+	walk(tree, (node) => {
+		if (isElement(node) && node.tagName === "img") {
+			const src = stringProperty(node, "src");
+			if (src) {
+				srcCounts.set(src, (srcCounts.get(src) ?? 0) + 1);
+			}
+		}
+	});
+
+	const doomed = new Set<Element>();
+	const visit = (node: Hast, inHeading: boolean, inTableCell: boolean): void => {
+		if (!("children" in node)) {
+			return;
+		}
+		for (const child of node.children) {
+			if (!isElement(child)) {
+				continue;
+			}
+			const heading = inHeading || /^h[1-6]$/.test(child.tagName);
+			const cell = inTableCell || child.tagName === "td" || child.tagName === "th";
+			if (child.tagName === "img") {
+				if (isDecorativeImage(child, heading, cell, srcCounts)) {
+					doomed.add(child);
+				}
+			} else {
+				visit(child, heading, cell);
+			}
+		}
+	};
+
+	visit(tree, false, false);
+	if (doomed.size > 0) {
+		pruneInPlace(tree, (node) => !(isElement(node) && doomed.has(node)));
+	}
+};
+
 /** KaTeX renders the formula twice; the styled HTML copy is the redundant one. */
 const katexDuplicates = (node: Element): Element[] => {
 	const classes = classList(node);
@@ -414,9 +563,26 @@ const hasClass = (node: Hast, name: string): boolean => isElement(node) && class
  * a wrapper that is not itself `.highlight` and holds a `div.highlight` — because other sites use
  * `highlight-*` classes for other things (GitHub's `highlight highlight-text-html-basic`).
  */
+/** Wrapper containers that may declare a code block's language via `data-lang` / `data-language`. */
+const CODE_WRAPPER_TAGS = new Set(["div", "figure", "section"]);
+
+/** Valid fence language token copied from a wrapper attribute. */
+const WRAPPER_ATTR_LANGUAGE = /^[A-Za-z][\w+#.-]{0,31}$/;
+
 export const readWrapperLanguages = (tree: Hast): void => {
 	walk(tree, (node) => {
-		if (!isElement(node) || node.tagName !== "div") {
+		if (!(isElement(node) && CODE_WRAPPER_TAGS.has(node.tagName))) {
+			return;
+		}
+		const attrLang = (stringProperty(node, "data-lang") ?? stringProperty(node, "data-language"))?.trim();
+		if (attrLang && WRAPPER_ATTR_LANGUAGE.test(attrLang) && !NOT_A_LANGUAGE.has(attrLang.toLowerCase())) {
+			const pre = findElement(node, (element) => element.tagName === "pre");
+			if (pre && pre.properties.dataLanguage === undefined) {
+				pre.properties.dataLanguage = attrLang;
+			}
+			return false;
+		}
+		if (node.tagName !== "div") {
 			return;
 		}
 		const classes = classList(node);
@@ -621,6 +787,7 @@ export const normalizeHast = (tree: Hast, options: NormalizeOptions = {}): Hast 
 
 	if (images) {
 		resolveImageSources(tree);
+		dropDecorativeImages(tree);
 		dropRepeatedImages(tree);
 	}
 	if (math) {

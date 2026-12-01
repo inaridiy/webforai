@@ -73,13 +73,23 @@ const withPlainAmpersands =
 		}
 	};
 
+const containsMathNode = (node: Mdast): boolean => {
+	if ((node.type as string) === "math" || (node.type as string) === "inlineMath") {
+		return true;
+	}
+	if ("children" in node) {
+		return (node.children as Mdast[]).some(containsMathNode);
+	}
+	return false;
+};
+
 /**
  * Default options for the `mdastToMarkdown` function.
  */
 export const DEFAULT_MDAST_TO_MARKDOWN_OPTIONS: MdastToMarkdownOptions = {
 	// Unaligned table cells: padding every cell to its column's widest one repeats a long cell's
 	// width on every row, which spends tokens on nothing but spaces.
-	extensions: [gfmToMarkdown({ tablePipeAlign: false }), mathToMarkdown()],
+	extensions: [gfmToMarkdown({ tablePipeAlign: false })],
 	bullet: "-",
 	// Text, destinations and titles only: code is written verbatim and never passes through `safe`.
 	handlers: {
@@ -90,36 +100,14 @@ export const DEFAULT_MDAST_TO_MARKDOWN_OPTIONS: MdastToMarkdownOptions = {
 	},
 };
 
-/**
- * Converts an MDAST tree to a Markdown string.
- *
- * @param mdast - The MDAST tree to convert.
- * @param options - Options for the conversion.
- * @returns The Markdown string.
- *
- * @example
- * ```ts
- * import { mdastToMarkdown } from './your-library';
- *
- * const mdast = {
- *   type: 'root',
- *   children: [
- *     {
- *       type: 'paragraph',
- *       children: [
- *         { type: 'text', value: 'Hello, world!' }
- *       ]
- *     }
- *   ]
- * };
- *
- * const markdown = mdastToMarkdown(mdast);
- * console.log(markdown); // Output: "Hello, world!"
- * ```
- */
 export const mdastToMarkdown = (mdast: Mdast | RootContent[], options?: MdastToMarkdownOptions): string => {
 	const { baseUrl, ...toMarkdownOptions } = { ...DEFAULT_MDAST_TO_MARKDOWN_OPTIONS, ...options };
 
 	const tree = warpRoot(mdast);
+	// Only enable the math extension when the document actually contains math nodes: otherwise
+	// `mdast-util-math` escapes every currency sign (`$22` -> `\$22`) on ordinary pages.
+	if (!options?.extensions && containsMathNode(tree)) {
+		toMarkdownOptions.extensions = [gfmToMarkdown({ tablePipeAlign: false }), mathToMarkdown()];
+	}
 	return toMarkdown(baseUrl ? linkReplacer(tree, baseUrl) : tree, toMarkdownOptions);
 };
