@@ -137,8 +137,112 @@ built-ins outside Node-only loaders).
 - [x] 2026-12-01 Final `format:fix`, `lint:fix`, `typecheck`, `build`, platform and site builds,
       `test --run` (82 files, 1,273 tests) pass; the tarball repacked from the final commit gives
       the same install, smoke, `tsc` and size results as above. Verification folders removed.
+- [x] 2026-12-01 Audit remediation (security and parser review of `eb5befa`), one commit per
+      finding, each re-checked against a dump of `eb5befa`'s corpus Markdown (reader, agent, lite,
+      no extractor, MDAST JSON: 300 outputs).
+  - Gate 1, prototype keys (`9643aaa`): `<constructor>` threw in the tree builder (`CLOSES` and
+    `TABLE_CONTEXT_FOR` were plain objects indexed by tag name), as did `<math><constructor>`
+    (the vendored converter registry) and HAST with a `constructor` property under `<math>`
+    (`property-information`'s `find` returns nothing for it). Tables keyed by tag names are
+    `Map`s, the vendored parser's attribute bag has no prototype, the MathML converter reads its
+    registry and character tables through `ownLookup`. A fuzz of every `Object.prototype` name as
+    tag, attribute, entity, MathML text and attribute value, in reader, agent, lite and
+    no-extractor modes and as direct HAST, went from 20 distinct crashes to 0; the tests keep it.
+  - Gate 2, quadratic parsing (`37ceff8`, `b8b59ac`): the vendored `Parser` shifted its whole
+    stack on every tag (`unshift`/`shift`); it now pushes and pops at the end, counts open
+    elements by name (an end tag nothing matches is ignored without a search), and lets the tree
+    builder take elements off it. The tree builder searches only the elements open in the tree
+    (at most 256) with counters for open forms and tables, and the elements it closes early, and
+    the start tags the spec ignores, leave htmlparser2's stack, so their end tags close nothing
+    (as in parse5) instead of closing whatever was opened after them. Two exceptions keep their
+    entries: a form inside a form (its end tag must not close the outer form and everything in
+    it, which made the Amazon capture diverge), and the elements a link or `nobr` start tag
+    closes (the adoption agency keeps the block ones open in the spec; without the entries their
+    end tags closed an outer `div`). Against parse5 over the 13,291 WCEB, WCXB dev and
+    WebMainBench pages: 335 trees change, 293 closer and 33 further, summed node difference
+    192,347 → 131,555; the corpus Markdown is unchanged. Parser alone at n = 50,000 (best of
+    three): `<dl>`+`<dd><p>a` 91 ms, `<body>`×n+`<p>a`×n 35 ms, `<h1><h2>` 61 ms, `<noscript>`
+    10 ms, `<svg>` 11 ms, `<math><mrow>` 21 ms, plus `<svg>`×n then `</svg>`×n 15 ms, stray
+    `</zz>` after closed `dd`s 31 ms or under 25,000 open `span`s 6 ms (1.3 s before the name
+    count), nested forms 18 ms.
+  - Gate 3, stalls on small inputs (`d89ce4b`, `45e04f9`): code language guessing had patterns
+    that backtracked over a line or a run of blank lines from every start (`<pre>` with 100,000
+    blank lines: about a minute). Each is now a linear pattern or counter with the same counts
+    (200,000 random strings over alphabets built to hit every rewritten feature: 0 differences
+    in counts or guesses), and the guess reads the first 8 KB of a block (no corpus output
+    changes). Empty inline runs (`<b></b>`×4,000: 20 s) were not the tags: `rehype-minify-
+    whitespace`'s `collapsableAfter` scanned forward from every sibling that decides nothing
+    about whitespace, so custom elements, labels, nested spans stalled the same way and a tag
+    list stripped before minification could not close it. A pnpm patch (`patches/`) computes
+    the boundaries in one pass from the end, memoised inside nodes, with set lookups instead of
+    `isElement(node, list)`; output unchanged, every HTML element name ×{empty, whitespace,
+    wrapped in a span}×4,000 under 300 ms in lite and no-extractor modes. Published 5.2.0
+    (`rehype-minify-whitespace` 6.0.2, `hast-util-minify-whitespace`) takes 229 s on
+    `<b></b>`×10,000. The `<h1><h2>` payload was then dominated by `unist-util-visit` 5.0.0's
+    `indexOf` per node inside `hast-util-to-mdast`; pinned to 5.2.0 (with
+    `unist-util-visit-parents` 6.1.0) by `pnpm.overrides`, which only passes the index: 6.6 s →
+    1.3 s. End to end in `webforai/lite`, this branch against 5.2.0 from npm, same machine:
+    `<dl>` 1.8 s (4.4), `<body>` 1.0 s (2.4), `<h1><h2>` 1.3 s (3.0), `<noscript>`, `<svg>`,
+    `<math>` under 100 ms (58–274 ms), `<b></b>`×10,000 and `<a href>`×10,000 0.1 s (229 s). The
+    first three are 50,000-block pages for the extractor and the Markdown stages, so the test
+    bounds the parser at 500 ms and the conversion at 4 s per payload.
+  - M2, tokenizer (`8b38105`): `--!>` ends a comment (an unclosed `<!-- … --!>` swallowed the
+    page), `</script>` after `<!-- <script>` stays script text (the double-escaped state, read
+    incrementally so a script is scanned once), and U+0000 is dropped from HTML text and becomes
+    U+FFFD in raw text and RCDATA elements, SVG and MathML content, names, attribute values and
+    comments, matching parse5 in every context tested; 5.2.0 also dropped it from body, `pre` and
+    `code` text.
+  - M1 and minor (`185109a`): the changeset's license summary (MIT, ISC or BSD-2-Clause:
+    `entities` and `nth-check` are BSD-2-Clause, so the "54 packages, all MIT or ISC" above was
+    wrong too), the package description, the parser's header (it does foster-parent; `iframe`,
+    `noembed`, `noframes` and `plaintext` are not raw text to it), `IDENT` spelled with escapes,
+    a patch changeset for the stalls. The Amazon adapter's selectors were already compiled once
+    per distinct source (`compileCached`) and all compile in `selector.test.ts`; left as is.
+  - Verification at `185109a`: `format:fix`, `lint:fix`, `typecheck`, `build`, platform and site
+    builds, `test --run` (84 files, 1,298 tests) pass; corpus outputs 300/300 identical with
+    `eb5befa`'s, from `dist` and from the packed ESM and CommonJS builds. Tarball 1.13 MB packed
+    (1,127,891 B), 3.47 MB unpacked, 52 files; `npm i` adds 1 package, `node_modules` 3.47 MB;
+    ESM and CJS imports of every portable subpath work; `tsc --strict`, `skipLibCheck: false`,
+    no `@types/*`, `.ts`/`.mts`/`.cts`: 0 errors under `bundler`, `node16` and `nodenext`.
+    Browser (esbuild 0.19, `--minify`, gzip default level): `htmlToMarkdown` from `webforai`
+    651 KB / 313 KB, from `webforai/lite` 434 / 162, with `defineSelectorAdapter` 695 / 323,
+    `createPlatformClient` 4.2 / 1.9, `loadHtml` 1.0 / 0.6. Worker with `loaders/fetch`
+    (wrangler 4.120 `deploy --dry-run`): `--minify` 654 / 312 KiB, lite 442 / 165; defaults
+    990 / 358, lite 773 / 210. `gold:eval --sets=wceb,wcxb-dev,webmainbench` (run `zd1201c`; not
+    `wcxb-test`): WCEB 0.8968, WCXB dev 0.8525, WebMainBench 0.8607, the same means as at
+    `2e58aed` and paired −0.000 [−0.000, −0.000] against it (+0.000 [−0.000, +0.000] against
+    `main`); 15 pages differ from `2e58aed` (3 up, 12 down, −0.17 F1 summed), 12 of them now
+    scoring exactly as `main` (parse5), e.g. WCXB dev 0709, whose tree is now parse5's; recall
+    under 0.5 6.37% / 6.41% / 5.01% as before; 0 crashes on 13,291 pages. `bench:compare
+    --no-summary` (load 6.7–8.9): checks 75/75 (89/89), code 737/750, tables 24/64, nav leak 4,
+    boilerplate 0, empty 2, all as before; corpus time 2.85 s. Speed, same method as above:
+    5.2.0 from npm 4.06 s, this branch 2.49 s (−39%); lite 3.18 / 1.60 s.
 
 ## Decision log
+
+- 2026-12-01 Empty-inline stalls fixed in `rehype-minify-whitespace` (a pnpm patch, listed in
+  THIRD_PARTY_NOTICES.md's hand-written part) rather than by stripping empty inline elements
+  before conversion, as the audit suggested: the quadratic scan is over any sibling that decides
+  nothing about whitespace (custom elements, `label`, nested `span`, comments), so a tag list
+  leaves the hole open, and stripping changes output (`a<b> </b>b` loses its space, an empty
+  `<q>` its quotes). The patch keeps every boundary the scan found, so the Markdown is unchanged.
+- 2026-12-01 `unist-util-visit` and `unist-util-visit-parents` pinned up by `pnpm.overrides`
+  although the earlier entries keep the lockfile's versions for parity: the newer versions only
+  pass the index the old one searched for, the corpus Markdown is unchanged, and published 5.2.0
+  installs already resolve them.
+- 2026-12-01 htmlparser2's stack now holds what the spec's stack would (plus tags past the depth
+  limit) instead of every tag it saw: start tags the spec ignores and elements the tree closed
+  early leave it, so their end tags close nothing. Kept: nested forms and the elements a link or
+  `nobr` start tag closes, where removing the entries let end tags close outer elements (net
+  worse against parse5 on the captures that have them). The remaining cases where this builder
+  and parse5 differ are mostly the adoption agency (see below): of the 30 evaluation pages whose
+  tree moved away from parse5, the four largest are CleanEval pages (misnested `font` and
+  `center` in the one inspected).
+- 2026-12-01 The audit's end-to-end target (< 1.5 s for the six n = 50,000 payloads together) is
+  not what the test asserts: past the parser they are 50,000-block pages, and the extractor and
+  Markdown stages cost 1–1.8 s each on the first three, as they would on any page that large
+  (5.2.0: 2.4–4.4 s). The parser bound (500 ms each; measured 10–91 ms) and a 4 s per-payload
+  conversion bound guard the regressions.
 
 - 2026-12-01 Not reproduced, left for later: the adoption agency's handling of a formatting
   element left open across a block (`<b><p>Name: </b>…</p>`). parse5 moves the paragraph out of
