@@ -55,11 +55,45 @@ built-ins outside Node-only loaders).
       and a mix including tables, each under 100 ms in reader, agent, lite and no-extractor modes
       after a warm-up (the existing cap of 256 levels in the parser holds); a thousand unclosed
       `<p>` and `<dd>` keep every item. Corpus still 240/240 byte-identical with `main`.
-- [ ] Bundled build, self-contained declarations, zero `dependencies`, notices.
+- [x] 2026-12-01 `build.ts` rewritten: esbuild bundles the eight public entry points (ESM with
+      shared chunks in `dist/chunks/`, CJS self-contained in `dist/cjs/`), only the three optional
+      peers external; tsc emits declarations to a staging folder and `rollup-plugin-dts` bundles
+      them per entry point with the hast, mdast and `mdast-util-to-markdown` types inlined, once
+      as ESM (`dist/types/`) and once as CommonJS (`dist/cjs/types/`), matched by `exports`
+      conditions. The build fails when an entry point is missing, a portable entry point
+      (`index`, `lite`, `platform`, `loaders/fetch`, `loaders/geometry`) reaches an external
+      import or a `node:` built-in, `lite` reaches the sequence or role model weights or
+      `hast-util-select` (checked on the metafile's reachable outputs, with a non-vacuity check
+      on the full entry), a declaration imports anything but its own chunks and the peers or
+      augments a module, a bundled package is not MIT/ISC/BSD/Apache, or THIRD_PARTY_NOTICES.md
+      is not what `build:notices` generates from the bundled packages (54 packages, all MIT or
+      ISC). `dependencies` removed; the 14 former runtime dependencies are dev dependencies.
+      `defineSelectorAdapter` moved to `adapters/define-selector-adapter.ts`, the only module
+      importing `hast-util-select`. Repo typecheck, build and the 1,270 tests pass.
 - [ ] Tarball verification, sizes, speed, `bench:compare`, `gold:eval`.
 - [ ] Docs, changeset, final checks.
 
 ## Decision log
+
+- 2026-12-01 `platform: "neutral"` with `mainFields: ["module", "main"]`: no `browser` or `node`
+  export condition. `decode-named-character-reference`'s `browser` build decodes entities through
+  `document`, which Workers do not have; the default build carries its own table.
+- 2026-12-01 Declarations: `rollup-plugin-dts` (pinned at 6.1.1 with the workspace's existing
+  `rollup` 4.18.1; 6.5 pulls Babel 8, which needs Node 22.18+) over hand-copying `@types/*`,
+  because the public options type extends `mdast-util-to-markdown`'s `Options`, whose types span
+  many files. Consequence: hast and mdast types are webforai's own copies, so a consumer's
+  `declare module "mdast"` augmentation does not reach them; structurally they are the same
+  types, so trees from the consumer's own hast/mdast typings are accepted as before.
+- 2026-12-01 Separate declarations for `require` (`dist/cjs/types`, CommonJS by
+  `dist/cjs/package.json`) rather than 5.2's single CommonJS-marked `dist/types`, so that under
+  `node16` each condition's declarations have the format of the code it loads.
+- 2026-12-01 ES module semantics made `hast-util-select` part of `lite` as long as the shared
+  `adapters/registry.ts` imported it for `defineSelectorAdapter`; the public helper now lives in
+  its own module, exported from the root entry only. `removeAll` and `selectFirst` were never
+  exported from the package root and stay internal. `hast-util-select` brings a second
+  `property-information` (6.5.0 beside 7.2.0), only on that path.
+- 2026-12-01 CJS bundles are self-contained per entry point (esbuild cannot split CJS): the
+  library code is in both `dist/cjs/index.js` and `dist/cjs/lite.js`.
 
 - 2026-12-01 Flat runs of unclosed `<p>` or `<dd>` (one block each, no nesting) cost about 80 ms
   per 600 blocks in reader mode, almost all of it the sequence model scoring each block; that is

@@ -98,13 +98,7 @@ export const runAdapters = (context: AdapterContext, adapters: SiteAdapter[] = B
 };
 
 // biome-ignore lint/performance/noBarrelFile: module index
-export {
-	buildPageSignature,
-	defineSelectorAdapter,
-	removeAll,
-	resolveAdapter,
-	selectFirst,
-} from "./registry";
+export { buildPageSignature, resolveAdapter } from "./registry";
 export { amazonAdapter } from "./sites/amazon";
 export { DECLARATIVE_ADAPTERS } from "./sites/declarative";
 export { hackernewsAdapter } from "./sites/hackernews";

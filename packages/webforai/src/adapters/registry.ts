@@ -1,5 +1,4 @@
 import type { Element, Nodes as Hast } from "hast";
-import { select, selectAll } from "hast-util-select";
 
 import { MetricsCollector, classList, isElement, pruneInPlace, stringProperty, walk } from "../utils/hast-fast";
 import { compileCached, querySelectorAll } from "../utils/selector";
@@ -63,13 +62,11 @@ export const buildPageSignature = (root: Hast): PageSignature => {
 
 /**
  * How a selector adapter runs its selectors. Caller-supplied selectors (the public
- * `defineSelectorAdapter`, `removeAll`, `selectFirst`) go through hast-util-select and keep its full
- * CSS support; built-in adapters use the internal engine, so a bundle that never calls those public
- * functions leaves hast-util-select out.
+ * `defineSelectorAdapter`, in `define-selector-adapter.ts`) go through hast-util-select and keep
+ * its full CSS support; built-in adapters use the internal engine. This module does not import
+ * hast-util-select, so `htmlToMarkdown` and `webforai/lite` do not load it.
  */
-type SelectAll = (selector: string, root: Hast) => Element[];
-
-const fullCss: SelectAll = (selector, root) => selectAll(selector, root);
+export type SelectAll = (selector: string, root: Hast) => Element[];
 
 /** The internal engine, with each selector compiled once. */
 const builtinCss: SelectAll = querySelectorAll;
@@ -89,14 +86,6 @@ const hostOf = (url: string | undefined): string | undefined => {
 };
 
 /**
- * Compiles a declarative spec into a runnable adapter.
- *
- * The compiled adapter clones nothing: `extract` is called with a tree the pipeline already owns,
- * and removal happens in place on the selected container.
- */
-export const defineSelectorAdapter = (spec: SelectorAdapterSpec): SiteAdapter => createSelectorAdapter(spec, fullCss);
-
-/**
  * {@link defineSelectorAdapter} for webforai's own adapters, on the internal selector engine. Every
  * selector is compiled here, so one outside the engine's subset fails when the module loads.
  */
@@ -107,7 +96,13 @@ export const defineBuiltinSelectorAdapter = (spec: SelectorAdapterSpec): SiteAda
 	return createSelectorAdapter(spec, builtinCss);
 };
 
-const createSelectorAdapter = (spec: SelectorAdapterSpec, css: SelectAll): SiteAdapter => ({
+/**
+ * Compiles a declarative spec into a runnable adapter that runs its selectors with `css`.
+ *
+ * The compiled adapter clones nothing: `extract` is called with a tree the pipeline already owns,
+ * and removal happens in place on the selected container.
+ */
+export const createSelectorAdapter = (spec: SelectorAdapterSpec, css: SelectAll): SiteAdapter => ({
 	id: spec.id,
 
 	matches: (context) => {
@@ -184,10 +179,6 @@ const tryContentSelector = (
 	return found.length === 1 ? found[0] : { type: "root", children: found };
 };
 
-/** Removes every node matching any of `selectors` from `root`, in place. */
-export const removeAll = (root: Element | Hast, selectors: string[] | undefined): void =>
-	removeAllWith(fullCss, root, selectors);
-
 /**
  * {@link removeAll} on the internal selector engine, for built-in adapters: their selectors must
  * fall inside its subset (see `utils/selector.ts`).
@@ -195,7 +186,8 @@ export const removeAll = (root: Element | Hast, selectors: string[] | undefined)
 export const removeAllBuiltin = (root: Element | Hast, selectors: string[] | undefined): void =>
 	removeAllWith(builtinCss, root, selectors);
 
-const removeAllWith = (css: SelectAll, root: Element | Hast, selectors: string[] | undefined): void => {
+/** Removes every node matching any of `selectors` from `root`, in place. */
+export const removeAllWith = (css: SelectAll, root: Element | Hast, selectors: string[] | undefined): void => {
 	if (!selectors || selectors.length === 0) {
 		return;
 	}
@@ -207,17 +199,6 @@ const removeAllWith = (css: SelectAll, root: Element | Hast, selectors: string[]
 	if (doomed.size > 0) {
 		pruneInPlace(root, (node) => !(isElement(node) && doomed.has(node)));
 	}
-};
-
-/** Convenience wrapper for adapters that need a single element. */
-export const selectFirst = (root: Hast, selectors: string[]): Element | undefined => {
-	for (const selector of selectors) {
-		const found = select(selector, root);
-		if (found) {
-			return found;
-		}
-	}
-	return undefined;
 };
 
 /**

@@ -29,16 +29,14 @@
 		"url": "https://github.com/inaridiy/webforai/issues"
 	},
 	"scripts": {
-		"copy:package.cjs.json": "pnpm ncp ./package.cjs.json ./dist/cjs/package.json && pnpm ncp ./package.cjs.json ./dist/types/package.json ",
 		"clean": "rimraf dist",
-		"build": "pnpm clean && tsx build.ts && pnpm copy:package.cjs.json",
+		"build": "pnpm clean && tsx build.ts",
+		"build:notices": "pnpm clean && tsx build.ts --notices",
 		"typecheck": "tsc --noEmit"
 	},
 	"files": [
 		"dist",
 		"bin",
-		"!dist/types/**/*.js",
-		"!dist/types/**/*.js.map",
 		"THIRD_PARTY_NOTICES.md"
 	],
 	"main": "dist/cjs/index.js",
@@ -50,49 +48,94 @@
 	},
 	"exports": {
 		".": {
-			"types": "./dist/types/index.d.ts",
-			"import": "./dist/index.js",
-			"require": "./dist/cjs/index.js"
+			"import": {
+				"types": "./dist/types/index.d.ts",
+				"default": "./dist/index.js"
+			},
+			"require": {
+				"types": "./dist/cjs/types/index.d.ts",
+				"default": "./dist/cjs/index.js"
+			}
 		},
 		"./lite": {
-			"types": "./dist/types/lite.d.ts",
-			"import": "./dist/lite.js",
-			"require": "./dist/cjs/lite.js"
+			"import": {
+				"types": "./dist/types/lite.d.ts",
+				"default": "./dist/lite.js"
+			},
+			"require": {
+				"types": "./dist/cjs/types/lite.d.ts",
+				"default": "./dist/cjs/lite.js"
+			}
 		},
 		"./types": {
-			"types": "./dist/types/index.d.ts",
-			"import": "./dist/index.js",
-			"require": "./dist/cjs/index.js"
+			"import": {
+				"types": "./dist/types/index.d.ts",
+				"default": "./dist/index.js"
+			},
+			"require": {
+				"types": "./dist/cjs/types/index.d.ts",
+				"default": "./dist/cjs/index.js"
+			}
 		},
 		"./platform": {
-			"types": "./dist/types/platform/index.d.ts",
-			"import": "./dist/platform/index.js",
-			"require": "./dist/cjs/platform/index.js"
+			"import": {
+				"types": "./dist/types/platform/index.d.ts",
+				"default": "./dist/platform/index.js"
+			},
+			"require": {
+				"types": "./dist/cjs/types/platform/index.d.ts",
+				"default": "./dist/cjs/platform/index.js"
+			}
 		},
 		"./loaders/playwright": {
-			"types": "./dist/types/loaders/playwright.d.ts",
-			"import": "./dist/loaders/playwright.js",
-			"require": "./dist/cjs/loaders/playwright.js"
+			"import": {
+				"types": "./dist/types/loaders/playwright.d.ts",
+				"default": "./dist/loaders/playwright.js"
+			},
+			"require": {
+				"types": "./dist/cjs/types/loaders/playwright.d.ts",
+				"default": "./dist/cjs/loaders/playwright.js"
+			}
 		},
 		"./loaders/fetch": {
-			"types": "./dist/types/loaders/fetch.d.ts",
-			"import": "./dist/loaders/fetch.js",
-			"require": "./dist/cjs/loaders/fetch.js"
+			"import": {
+				"types": "./dist/types/loaders/fetch.d.ts",
+				"default": "./dist/loaders/fetch.js"
+			},
+			"require": {
+				"types": "./dist/cjs/types/loaders/fetch.d.ts",
+				"default": "./dist/cjs/loaders/fetch.js"
+			}
 		},
 		"./loaders/cf-puppeteer": {
-			"types": "./dist/types/loaders/cf-puppeteer.d.ts",
-			"import": "./dist/loaders/cf-puppeteer.js",
-			"require": "./dist/cjs/loaders/cf-puppeteer.js"
+			"import": {
+				"types": "./dist/types/loaders/cf-puppeteer.d.ts",
+				"default": "./dist/loaders/cf-puppeteer.js"
+			},
+			"require": {
+				"types": "./dist/cjs/types/loaders/cf-puppeteer.d.ts",
+				"default": "./dist/cjs/loaders/cf-puppeteer.js"
+			}
 		},
 		"./loaders/puppeteer": {
-			"types": "./dist/types/loaders/puppeteer.d.ts",
-			"import": "./dist/loaders/puppeteer.js",
-			"require": "./dist/cjs/loaders/puppeteer.js"
+			"import": {
+				"types": "./dist/types/loaders/puppeteer.d.ts",
+				"default": "./dist/loaders/puppeteer.js"
+			},
+			"require": {
+				"types": "./dist/cjs/types/loaders/puppeteer.d.ts",
+				"default": "./dist/cjs/loaders/puppeteer.js"
+			}
 		},
 		"./loaders/geometry": {
-			"types": "./dist/types/loaders/geometry.d.ts",
-			"import": "./dist/loaders/geometry.js",
-			"require": "./dist/cjs/loaders/geometry.js"
+			"import": {
+				"types": "./dist/types/loaders/geometry.d.ts",
+				"default": "./dist/loaders/geometry.js"
+			},
+			"require": {
+				"types": "./dist/cjs/types/loaders/geometry.d.ts",
+				"default": "./dist/cjs/loaders/geometry.js"
+			}
 		}
 	},
 	"typesVersions": {
@@ -139,22 +182,6 @@
 			"optional": true
 		}
 	},
-	"dependencies": {
-		"comma-separated-tokens": "^2.0.3",
-		"entities": "^7.0.1",
-		"hast-util-select": "^6.0.2",
-		"hast-util-to-mdast": "^10.1.0",
-		"hast-util-to-string": "^3.0.0",
-		"hast-util-to-text": "^4.0.0",
-		"hastscript": "^9.0.1",
-		"mdast-util-gfm": "^3.0.0",
-		"mdast-util-math": "^3.0.0",
-		"mdast-util-to-markdown": "^2.1.0",
-		"property-information": "^7.2.0",
-		"space-separated-tokens": "^2.0.2",
-		"trim-trailing-lines": "^2.1.0",
-		"unist-util-filter": "^5.0.1"
-	},
 	"devDependencies": {
 		"@cloudflare/puppeteer": "^0.0.6",
 		"@tsconfig/recommended": "^1.0.3",
@@ -162,18 +189,32 @@
 		"@types/mdast": "^4.0.2",
 		"@types/node": "^20.14.10",
 		"arg": "^5.0.2",
+		"comma-separated-tokens": "^2.0.3",
+		"entities": "^7.0.1",
 		"esbuild": "^0.19.11",
 		"fastest-levenshtein": "^1.0.16",
-		"glob": "^10.3.10",
 		"hast-util-from-html": "^2.0.3",
+		"hast-util-select": "^6.0.2",
 		"hast-util-to-html": "^9.0.3",
+		"hast-util-to-mdast": "^10.1.0",
+		"hast-util-to-string": "^3.0.0",
+		"hast-util-to-text": "^4.0.0",
+		"hastscript": "^9.0.1",
 		"mathml-to-latex": "1.8.0",
-		"ncp": "^2.0.0",
+		"mdast-util-gfm": "^3.0.0",
+		"mdast-util-math": "^3.0.0",
+		"mdast-util-to-markdown": "^2.1.0",
 		"np": "^9.2.0",
 		"playwright-core": "^1.40.1",
+		"property-information": "^7.2.0",
 		"puppeteer": "^23.2.2",
 		"rimraf": "^5.0.5",
+		"rollup": "4.18.1",
+		"rollup-plugin-dts": "6.1.1",
+		"space-separated-tokens": "^2.0.2",
+		"trim-trailing-lines": "^2.1.0",
 		"tsx": "^4.19.1",
-		"typescript": "^5.4.5"
+		"typescript": "^5.4.5",
+		"unist-util-filter": "^5.0.1"
 	}
 }
