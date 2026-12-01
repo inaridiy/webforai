@@ -73,8 +73,9 @@ handled by site adapters (Amazon products, MDN, Discourse, documentation framewo
 held-out WCXB F1 is 0.879 (0.877 at 5.1.0), WebMainBench 0.861 (0.860) and WCEB 0.897 (0.896):
 each is level with 5.1.0 within its interval (paired, WCXB test +0.002 [−0.005, +0.009],
 WebMainBench +0.001 [−0.001, +0.003]); only WCXB's development split moved clearly (0.844 →
-0.852, +0.008 [+0.004, +0.012]). Pages with half the content missing fell from 4.9% to 4.5% on
-WCXB test and from 5.1% to 5.0% on WebMainBench. The other pipelines were not re-run: their
+0.852, +0.008 [+0.004, +0.012]). Pages with half the content missing: 4.5% of WCXB test (4.9%)
+and 5.0% of WebMainBench (5.1%). Converting the corpus takes about 1.25 times as long as 5.1.0
+(interleaved, 4.29 s against 3.43 s); `webforai/lite` takes as long as 5.1.0. The other pipelines were not re-run: their
 versions and the pages are unchanged, and webforai is paired with their saved per-page results.
 In the preference comparison only Sonnet 5.5 against Defuddle on WCXB test was judged again; the
 other three rows are from 5.1.0 and say so. A row for `webforai/lite`, the smaller entry point
@@ -164,7 +165,9 @@ from the 2026-10-01 run. The other pipelines' versions and the captures are unch
 60 captures, 24.17 MiB of HTML. Nav leak, boilerplate and empty count captures out of 60. Times
 were measured with a load average of about 1 (recorded in the summary); the other in-process
 pipelines' outputs are unchanged from the 2026-11-10 run and their times are lower because that
-run had a load average of about 5. Against 5.1.0 webforai changed 40 of the 60 outputs: one more
+run had a load average of about 5. webforai is slower than 5.1.0: interleaved with it over the
+same captures, it takes 1.25 times as long (4.29 s against 3.43 s; `webforai/lite` 3.39 s), from
+the page-level signals and the larger sequence model. Against 5.1.0 webforai changed 40 of the 60 outputs: one more
 code block kept (Prisma), navigation no longer leaks on NHK, no page-chrome phrase is left, and
 the new Amazon adapter keeps two of the product page's three tables (5.1.0 kept all three).
 Trafilatura's is the sum of
@@ -318,15 +321,18 @@ On the held-out WCXB pages webforai is ahead of each of the others (paired boots
 minus the other): Defuddle +0.024 [+0.009, +0.040], Trafilatura +0.020 [+0.003, +0.037],
 Readability + Turndown +0.048 [+0.029, +0.068]. By page type it is level with Defuddle on
 articles (0.949 against 0.942), forums (0.804 against 0.798) and products (0.787 against 0.773),
-behind it on documentation (0.919 against 0.947; 0.946 at 5.1.0), and ahead on collections (0.745
+behind it on documentation (0.919 against 0.947), and ahead on collections (0.745
 against 0.654), listings (0.742 against 0.644) and service pages (0.826 against 0.762);
-Trafilatura is level with it on listings (0.746). On WebMainBench the differences are larger:
+Trafilatura is level with it on listings (0.746). Documentation is the one type that fell from
+5.1.0 (0.946; paired −0.027 [−0.064, +0.001]), most of it on four pages; `webforai/lite`, without
+the sequence model, scores 0.944 there, and on WCXB's development split documentation pages did
+not fall (+0.006 [−0.006, +0.019]). On WebMainBench the differences are larger:
 Defuddle +0.083 [+0.077, +0.088], Trafilatura +0.046 [+0.041, +0.051], Readability + Turndown
 +0.051 [+0.046, +0.056].
 
-`webforai/lite` scores like the full library on the held-out WCXB pages (0.878; paired with 5.1.0
-+0.000 [−0.006, +0.007]) and a little lower on WebMainBench (0.855; −0.005 [−0.007, −0.003]),
-and keeps more pages short: recall under 0.8 on 12.5% of WCXB test pages against 9.6%.
+`webforai/lite` scores like the full library on the held-out WCXB pages (0.878; paired with the
+full library −0.002 [−0.010, +0.007]) and a little lower on WebMainBench (0.855; −0.006 [−0.008,
+−0.004]), and keeps more pages short: recall under 0.8 on 12.5% of WCXB test pages against 9.6%.
 
 ## Pages lost
 
