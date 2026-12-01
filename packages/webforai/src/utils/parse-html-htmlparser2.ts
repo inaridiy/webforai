@@ -171,28 +171,37 @@ const TABLE_PARTS_END = new Set(["caption", "tbody", "thead", "tfoot", "tr", "td
 const DEFAULT_SCOPE_SET = new Set(DEFAULT_SCOPE);
 const SPECIAL = new Set([...LIST_ITEM_SCOPE, "address", "div", "p"]);
 
+/** Whether an element named `tag`, open between an end tag's element and the top of the stack, makes the spec ignore the end tag. */
+const blocksEndTag = (name: string, tag: string): boolean => {
+	if (name === "table") {
+		return tag === "template" || tag === "html";
+	}
+	if (TABLE_PARTS_END.has(name)) {
+		return TABLE_SCOPE.has(tag);
+	}
+	if (FORMATTING.has(name)) {
+		return DEFAULT_SCOPE_SET.has(tag);
+	}
+	if (SPECIAL.has(name)) {
+		const boundaries = name === "p" ? BUTTON_SCOPE : DEFAULT_SCOPE_SET;
+		return boundaries.has(tag) || (name === "li" && (tag === "ul" || tag === "ol"));
+	}
+	// Any other end tag closes only past non-special elements.
+	return SPECIAL.has(tag);
+};
+
 /**
- * Whether an end tag closes its element at `pos` of htmlparser2's stack (innermost first), or the
+ * Whether an end tag closes its element at `pos` of htmlparser2's stack (outermost first), or the
  * spec ignores it because a boundary lies in between: htmlparser2 alone would close everything up
  * to any matching element, so a stray `</div>` inside a cell would close the whole layout table.
  */
 const acceptsEndTag = (name: string, stack: readonly string[], pos: number): boolean => {
-	const between = stack.slice(0, pos);
-	if (name === "table") {
-		return !between.some((tag) => tag === "template" || tag === "html");
+	for (let index = pos + 1; index < stack.length; index++) {
+		if (blocksEndTag(name, stack[index] as string)) {
+			return false;
+		}
 	}
-	if (TABLE_PARTS_END.has(name)) {
-		return !between.some((tag) => TABLE_SCOPE.has(tag));
-	}
-	if (FORMATTING.has(name)) {
-		return !between.some((tag) => DEFAULT_SCOPE_SET.has(tag));
-	}
-	if (SPECIAL.has(name)) {
-		const boundaries = name === "p" ? BUTTON_SCOPE : DEFAULT_SCOPE_SET;
-		return !between.some((tag) => boundaries.has(tag) || (name === "li" && (tag === "ul" || tag === "ol")));
-	}
-	// Any other end tag closes only past non-special elements.
-	return !between.some((tag) => SPECIAL.has(tag));
+	return true;
 };
 
 interface OpenTag {
@@ -206,11 +215,22 @@ interface OpenTag {
 	detached: boolean;
 }
 
+/** An element still open in the tree, as the spec's stack of open elements holds it. */
+type LiveTag = OpenTag & { node: Element; target: Parent };
+
 export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineElements: Set<string>): Root => {
 	const root: Root = { type: "root", children: [] };
-	// One entry per open tag htmlparser2 reports, so every close pops the entry its open pushed.
+	// One entry per open tag htmlparser2 reports, so every close pops the entry its open pushed. Never
+	// searched: entries for tags that built nothing, or that the tree closed early, stay here until
+	// htmlparser2 closes them, and a run of unclosed tags can make it as long as the input.
 	const open: OpenTag[] = [];
+	// The elements open in the tree, outermost first, and their insertion points (after the root):
+	// what the spec's rules search. At most `maxDepth` long, since deeper tags build nothing.
+	const live: LiveTag[] = [];
 	const parents: Parent[] = [root];
+	// How many forms and tables `live` holds, so that skipping a tag needs no search.
+	let openForms = 0;
+	let openTables = 0;
 	let svg = false;
 	let dropNewline: Element | undefined;
 	const tables: Element[] = [];
@@ -220,8 +240,13 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 	const skip = (line = false): void => {
 		open.push({ node: undefined, target: undefined, svg, line, detached: false });
 	};
-	const isOpen = (entry: OpenTag, tagName: string): boolean =>
-		!entry.detached && entry.node !== undefined && entry.node.tagName === tagName;
+	const count = (entry: LiveTag, delta: number): void => {
+		if (entry.node.tagName === "form") {
+			openForms += delta;
+		} else if (entry.node.tagName === "table") {
+			openTables += delta;
+		}
+	};
 
 	/** In table context (inside a table but not a cell), where foster-parented content goes: before the table. */
 	const fosterSlot = (): { parent: Parent; table: Element } | undefined => {
@@ -251,29 +276,32 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 	};
 
 	/**
-	 * The index in `open` of the nearest live element named in `targets`, or undefined when one of
+	 * The index in `live` of the nearest element named in `targets`, or undefined when one of
 	 * `boundaries` comes first.
 	 */
 	const findOpen = (targets: Set<string>, boundaries: Set<string>): number | undefined => {
-		for (let index = open.length - 1; index >= 0; index--) {
-			const tagName = (open[index] as OpenTag).detached ? undefined : (open[index] as OpenTag).node?.tagName;
-			if (tagName && targets.has(tagName)) {
+		for (let index = live.length - 1; index >= 0; index--) {
+			const tagName = (live[index] as LiveTag).node.tagName;
+			if (targets.has(tagName)) {
 				return index;
 			}
-			if (tagName && boundaries.has(tagName)) {
+			if (boundaries.has(tagName)) {
 				return undefined;
 			}
 		}
 		return undefined;
 	};
 
-	/** Closes everything opened after `open[index]`, and that element too when `inclusive`. Their end tags then change nothing. */
+	/** Closes everything opened after `live[index]`, and that element too when `inclusive`. Their end tags then change nothing. */
 	const closeFrom = (index: number, inclusive: boolean): void => {
-		const at = parents.lastIndexOf((open[index] as OpenTag).target as Parent);
-		parents.length = inclusive ? at : at + 1;
-		for (let above = inclusive ? index : index + 1; above < open.length; above++) {
-			(open[above] as OpenTag).detached = true;
+		const first = inclusive ? index : index + 1;
+		for (let above = first; above < live.length; above++) {
+			const entry = live[above] as LiveTag;
+			entry.detached = true;
+			count(entry, -1);
 		}
+		live.length = first;
+		parents.length = first + 1;
 	};
 
 	/** Closes the nearest open element named in `targets` and everything inside it, unless a boundary comes first. */
@@ -321,11 +349,7 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 	 * `maxDepth` (unwrapped, leaving a newline for line-level elements).
 	 */
 	const skipsTag = (name: string): boolean => {
-		if (
-			TRANSPARENT.has(name) ||
-			(name === "form" && open.some((entry) => isOpen(entry, "form"))) ||
-			(TABLE_PARTS.has(name) && !open.some((entry) => isOpen(entry, "table")))
-		) {
+		if (TRANSPARENT.has(name) || (name === "form" && openForms > 0) || (TABLE_PARTS.has(name) && openTables === 0)) {
 			skip();
 			return true;
 		}
@@ -375,7 +399,10 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 				} else if (SECTIONS.has(name)) {
 					sections.push(element);
 				}
-				open.push({ node: element, target, svg, line: false, detached: false });
+				const entry: LiveTag = { node: element, target, svg, line: false, detached: false };
+				open.push(entry);
+				live.push(entry);
+				count(entry, 1);
 				parents.push(target);
 				svg = inSvg && name !== "foreignobject";
 				if (LEADING_NEWLINE.has(name)) {
@@ -407,7 +434,11 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 				}
 				svg = entry.svg;
 				if (entry.node && !entry.detached) {
-					parents.length = parents.lastIndexOf(entry.target as Parent);
+					// A live element htmlparser2 closes is the innermost one: whatever the tree opened
+					// after it was closed first, by htmlparser2 or by `closeFrom`.
+					live.pop();
+					count(entry as LiveTag, -1);
+					parents.pop();
 				} else if (entry.line) {
 					appendText(current(), "\n");
 				}

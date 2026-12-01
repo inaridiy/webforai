@@ -1,6 +1,8 @@
 // Vendored from htmlparser2 10.1.0 (MIT, see THIRD_PARTY_NOTICES.md): https://github.com/fb55/htmlparser2/blob/master/src/Parser.ts
-// Modified: this header, the import path below, the `acceptsEndTag` handler hook and `inForeignContent`
-// (marked "webforai").
+// Modified: this header, the import path below, the `acceptsEndTag` handler hook, `inForeignContent`,
+// an attribute bag without a prototype, and the open-element and foreign-context stacks kept with
+// their top at the end (push and pop rather than unshift and shift, which made deep or long runs of
+// unclosed tags quadratic) (marked "webforai").
 // Vendored rather than imported because the package entry point pulls in domutils,
 // dom-serializer and a second copy of entities (about 75 KB minified) that bundlers do not drop.
 import Tokenizer, { type Callbacks, QuoteType } from "./Tokenizer";
@@ -162,9 +164,9 @@ export interface ParserOptions {
 
 export interface Handler {
     /**
-     * webforai: called before an end tag closes the element at `pos` of `stack` (innermost first)
-     * and everything above it; returning false ignores the end tag, as the HTML spec does when a
-     * scope boundary lies in between.
+     * webforai: called before an end tag closes the element at `pos` of `stack` (outermost first,
+     * so the elements above it are `stack[pos + 1…]`) and everything above it; returning false
+     * ignores the end tag, as the HTML spec does when a scope boundary lies in between.
      */
     acceptsEndTag(name: string, stack: readonly string[], pos: number): boolean;
 
@@ -223,8 +225,9 @@ export class Parser implements Callbacks {
     private attribname = "";
     private attribvalue = "";
     private attribs: null | { [key: string]: string } = null;
+    /** webforai: the open elements, outermost first (the top of the stack is the last entry). */
     private readonly stack: string[] = [];
-    /** Determines whether self-closing tags are recognized. */
+    /** Determines whether self-closing tags are recognized. webforai: the top is the last entry. */
     private readonly foreignContext: boolean[];
     private readonly cbs: Partial<Handler>;
     private readonly lowerCaseTagNames: boolean;
@@ -305,19 +308,23 @@ export class Parser implements Callbacks {
         const impliesClose = this.htmlMode && openImpliesClose.get(name);
 
         if (impliesClose) {
-            while (this.stack.length > 0 && impliesClose.has(this.stack[0])) {
-                const element = this.stack.shift()!;
+            // webforai: the top of the stack is its last entry.
+            while (
+                this.stack.length > 0 &&
+                impliesClose.has(this.stack[this.stack.length - 1])
+            ) {
+                const element = this.stack.pop()!;
                 this.cbs.onclosetag?.(element, true);
             }
         }
         if (!this.isVoidElement(name)) {
-            this.stack.unshift(name);
+            this.stack.push(name); // webforai
 
             if (this.htmlMode) {
                 if (foreignContextElements.has(name)) {
-                    this.foreignContext.unshift(true);
+                    this.foreignContext.push(true); // webforai
                 } else if (htmlIntegrationElements.has(name)) {
-                    this.foreignContext.unshift(false);
+                    this.foreignContext.push(false); // webforai
                 }
             }
         }
@@ -364,17 +371,18 @@ export class Parser implements Callbacks {
             (foreignContextElements.has(name) ||
                 htmlIntegrationElements.has(name))
         ) {
-            this.foreignContext.shift();
+            this.foreignContext.pop(); // webforai
         }
 
         if (!this.isVoidElement(name)) {
-            const pos = this.stack.indexOf(name);
+            // webforai: the innermost match is the last one.
+            const pos = this.stack.lastIndexOf(name);
             // webforai: let the handler refuse an end tag whose element is out of scope.
             if (pos !== -1 && this.cbs.acceptsEndTag?.(name, this.stack, pos) !== false) {
-                for (let index = 0; index <= pos; index++) {
-                    const element = this.stack.shift()!;
+                while (this.stack.length > pos) {
+                    const element = this.stack.pop()!;
                     // We know the stack has sufficient elements.
-                    this.cbs.onclosetag?.(element, index !== pos);
+                    this.cbs.onclosetag?.(element, this.stack.length !== pos);
                 }
             } else if (this.htmlMode && name === "p") {
                 // Implicit open before close
@@ -395,7 +403,10 @@ export class Parser implements Callbacks {
     /** @internal */
     onselfclosingtag(endIndex: number): void {
         this.endIndex = endIndex;
-        if (this.recognizeSelfClosing || this.foreignContext[0]) {
+        if (
+            this.recognizeSelfClosing ||
+            this.foreignContext[this.foreignContext.length - 1] // webforai
+        ) {
             this.closeCurrentTag(false);
 
             // Set `startIndex` for next node
@@ -411,10 +422,10 @@ export class Parser implements Callbacks {
         this.endOpenTag(isOpenImplied);
 
         // Self-closing tags will be on the top of the stack
-        if (this.stack[0] === name) {
+        if (this.stack[this.stack.length - 1] === name) {
             // If the opening tag isn't implied, the closing tag has to be implied.
             this.cbs.onclosetag?.(name, !isOpenImplied);
-            this.stack.shift();
+            this.stack.pop(); // webforai
         }
     }
 
@@ -515,7 +526,7 @@ export class Parser implements Callbacks {
 
     /** @internal webforai: lets the tokenizer read CDATA sections only in SVG and MathML. */
     inForeignContent(): boolean {
-        return this.foreignContext[0] === true;
+        return this.foreignContext[this.foreignContext.length - 1] === true;
     }
 
     /** @internal */
@@ -524,7 +535,11 @@ export class Parser implements Callbacks {
         const value = this.getSlice(start, endIndex - offset);
 
         // webforai: a CDATA section in SVG or MathML is text, as in the HTML spec.
-        if (!this.htmlMode || this.options.recognizeCDATA || this.foreignContext[0]) {
+        if (
+            !this.htmlMode ||
+            this.options.recognizeCDATA ||
+            this.foreignContext[this.foreignContext.length - 1]
+        ) {
             this.cbs.oncdatastart?.();
             this.cbs.ontext?.(value);
             this.cbs.oncdataend?.();
@@ -542,7 +557,8 @@ export class Parser implements Callbacks {
         if (this.cbs.onclosetag) {
             // Set the end index for all remaining tags
             this.endIndex = this.startIndex;
-            for (let index = 0; index < this.stack.length; index++) {
+            // webforai: innermost first, from the top of the stack.
+            for (let index = this.stack.length - 1; index >= 0; index--) {
                 this.cbs.onclosetag(this.stack[index], true);
             }
         }
@@ -564,7 +580,7 @@ export class Parser implements Callbacks {
         this.cbs.onparserinit?.(this);
         this.buffers.length = 0;
         this.foreignContext.length = 0;
-        this.foreignContext.unshift(!this.htmlMode);
+        this.foreignContext.push(!this.htmlMode); // webforai
         this.bufferOffset = 0;
         this.writeIndex = 0;
         this.ended = false;
