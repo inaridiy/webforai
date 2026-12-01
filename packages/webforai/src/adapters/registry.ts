@@ -2,7 +2,7 @@ import type { Element, Nodes as Hast } from "hast";
 import { select, selectAll } from "hast-util-select";
 
 import { MetricsCollector, classList, isElement, pruneInPlace, stringProperty, walk } from "../utils/hast-fast";
-import { type Selector, compileSelector, selectAllWith } from "../utils/selector";
+import { compileCached, querySelectorAll } from "../utils/selector";
 import type { AdapterContext, PageSignature, SelectorAdapterSpec, SiteAdapter } from "./types";
 
 const EMPTY_SIGNATURE: PageSignature = {
@@ -72,16 +72,7 @@ type SelectAll = (selector: string, root: Hast) => Element[];
 const fullCss: SelectAll = (selector, root) => selectAll(selector, root);
 
 /** The internal engine, with each selector compiled once. */
-const compiled = new Map<string, Selector>();
-const compileOnce = (selector: string): Selector => {
-	let result = compiled.get(selector);
-	if (!result) {
-		result = compileSelector(selector);
-		compiled.set(selector, result);
-	}
-	return result;
-};
-const builtinCss: SelectAll = (selector, root) => selectAllWith(compileOnce(selector), root);
+const builtinCss: SelectAll = querySelectorAll;
 
 /** Default minimum text a declarative adapter's container must hold. */
 const DEFAULT_MIN_LENGTH = 40;
@@ -111,7 +102,7 @@ export const defineSelectorAdapter = (spec: SelectorAdapterSpec): SiteAdapter =>
  */
 export const defineBuiltinSelectorAdapter = (spec: SelectorAdapterSpec): SiteAdapter => {
 	for (const selector of [...spec.content, (spec.remove ?? []).join(", ")].filter(Boolean)) {
-		compileOnce(selector);
+		compileCached(selector);
 	}
 	return createSelectorAdapter(spec, builtinCss);
 };
@@ -196,6 +187,13 @@ const tryContentSelector = (
 /** Removes every node matching any of `selectors` from `root`, in place. */
 export const removeAll = (root: Element | Hast, selectors: string[] | undefined): void =>
 	removeAllWith(fullCss, root, selectors);
+
+/**
+ * {@link removeAll} on the internal selector engine, for built-in adapters: their selectors must
+ * fall inside its subset (see `utils/selector.ts`).
+ */
+export const removeAllBuiltin = (root: Element | Hast, selectors: string[] | undefined): void =>
+	removeAllWith(builtinCss, root, selectors);
 
 const removeAllWith = (css: SelectAll, root: Element | Hast, selectors: string[] | undefined): void => {
 	if (!selectors || selectors.length === 0) {

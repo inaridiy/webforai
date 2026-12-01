@@ -10,7 +10,7 @@ import { codeLanguage, codeMeta } from "./custom-code-handler";
 
 const CODE_BLOCK_REGEX = /highlight-source|language-|codegroup|codeblock|code-block/i;
 
-const CODE_FILENAME_SELECTORS = compileSelector(
+export const CODE_FILENAME_SELECTORS = compileSelector(
 	"[class*='fileName'],[class*='fileName'],[class*='title'],[class*='Title']",
 );
 

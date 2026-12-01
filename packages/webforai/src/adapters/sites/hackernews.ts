@@ -25,6 +25,11 @@ const COMMENT_ROWS = compileSelector("tr.comtr, tr.athing.comtr");
 const COMMENT_TEXT = compileSelector(".commtext");
 const AUTHOR = compileSelector(".hnuser");
 
+/** For the selector parity tests. */
+export const HACKERNEWS_SELECTORS = [IND_CELL, IMAGE, TITLE_LINK, TOP_TEXT, COMMENT_ROWS, COMMENT_TEXT, AUTHOR].map(
+	(selector) => selector.source,
+);
+
 /** Deeper replies stop gaining a quote level: beyond this the output is unreadable. */
 const MAX_QUOTE_DEPTH = 6;
 

@@ -9,10 +9,11 @@
  */
 
 import type { Element, ElementContent, Nodes as Hast, RootContent } from "hast";
-import { select, selectAll } from "hast-util-select";
 
 import { classList, isElement, pruneInPlace, stringProperty } from "../../utils/hast-fast";
-import { removeAll } from "../registry";
+// Built-in selectors run on the internal engine, so `htmlToMarkdown` does not pull in hast-util-select.
+import { querySelector as select, querySelectorAll as selectAll } from "../../utils/selector";
+import { removeAllBuiltin as removeAll } from "../registry";
 import type { SiteAdapter } from "../types";
 
 const AMAZON_RETAIL_HOST =
@@ -48,6 +49,31 @@ const el = (tagName: string, children: ElementContent[]): Element => ({
 
 const txt = (value: string): ElementContent => ({ type: "text", value });
 
+/** Every selector the adapter runs, by what it finds. */
+const SELECTORS = {
+	reviewRating: '[data-hook="review-star-rating"] .a-icon-alt, [data-hook="cmps-review-star-rating"] .a-icon-alt',
+	reviewTitle: '[data-hook="reviewTitle"], [data-hook="review-title"]',
+	reviewAuthor: ".a-profile-name",
+	reviewDate: '[data-hook="review-date"]',
+	reviewVerified: '[data-hook="avp-badge"]',
+	reviewHelpful: '[data-hook="helpful-vote-statement"]',
+	reviewBody: '[data-hook="review-body"], [data-hook="reviewText"]',
+	title: "#productTitle",
+	price:
+		"#corePriceDisplay_desktop_feature_div .a-price .a-offscreen, #corePrice_feature_div .a-price .a-offscreen, #priceblock_ourprice",
+	availability: "#availability",
+	rating: "#acrPopover .a-icon-alt, #averageCustomerReviews .a-icon-alt",
+	reviewCount: "#acrCustomerReviewText",
+	bullets: "#feature-bullets",
+	description: "#productDescription, #bookDescription_feature_div",
+	aplus: "#aplus_feature_div, #aplus, #aplus3p_feature_div, .aplus-v2",
+	specs: "#productDetails_techSpec_section_1, #productDetails_detailBullets_sections1, #detailBullets_feature_div",
+	reviews: '[data-hook="review"]',
+} as const;
+
+const BULLET_NOISE = ["script", "style", "button", ".a-expander-header", "#seeMoreDetailsLink"];
+const SPEC_NOISE = ["script", "style", "button"];
+
 const REVIEW_NOISE = [
 	".a-teaser-describedby-collapsed",
 	".a-teaser-describedby-expanded",
@@ -74,18 +100,22 @@ const APLUS_NOISE = [
 	"noscript",
 ];
 
-const extractReview = (review: Element): Element[] => {
-	const rating = cleanText(
-		select('[data-hook="review-star-rating"] .a-icon-alt, [data-hook="cmps-review-star-rating"] .a-icon-alt', review),
-	);
-	const titleEl = select('[data-hook="reviewTitle"], [data-hook="review-title"]', review);
-	const title = cleanText(titleEl);
-	const author = cleanText(select(".a-profile-name", review));
-	const date = cleanText(select('[data-hook="review-date"]', review));
-	const verified = cleanText(select('[data-hook="avp-badge"]', review));
-	const helpful = cleanText(select('[data-hook="helpful-vote-statement"]', review));
+/** Every selector list the adapter runs, as the internal engine receives it; for parity tests. */
+export const AMAZON_SELECTORS: string[] = [
+	...Object.values(SELECTORS),
+	...[REVIEW_NOISE, APLUS_NOISE, BULLET_NOISE, SPEC_NOISE].map((list) => list.join(", ")),
+];
 
-	const bodyEl = select('[data-hook="review-body"], [data-hook="reviewText"]', review);
+const extractReview = (review: Element): Element[] => {
+	const rating = cleanText(select(SELECTORS.reviewRating, review));
+	const titleEl = select(SELECTORS.reviewTitle, review);
+	const title = cleanText(titleEl);
+	const author = cleanText(select(SELECTORS.reviewAuthor, review));
+	const date = cleanText(select(SELECTORS.reviewDate, review));
+	const verified = cleanText(select(SELECTORS.reviewVerified, review));
+	const helpful = cleanText(select(SELECTORS.reviewHelpful, review));
+
+	const bodyEl = select(SELECTORS.reviewBody, review);
 	if (bodyEl) {
 		removeAll(bodyEl, REVIEW_NOISE);
 	}
@@ -150,7 +180,7 @@ export const amazonAdapter: SiteAdapter = {
 		Boolean(signature?.ids.has("productTitle") && (signature.ids.has("dp") || signature.ids.has("ppd"))),
 
 	extract: ({ hast }) => {
-		const title = cleanText(select("#productTitle", hast));
+		const title = cleanText(select(SELECTORS.title, hast));
 		if (!title) {
 			return undefined;
 		}
@@ -159,21 +189,16 @@ export const amazonAdapter: SiteAdapter = {
 
 		// Core summary: price, availability, rating
 		const summaryItems: Element[] = [];
-		const price = cleanText(
-			select(
-				"#corePriceDisplay_desktop_feature_div .a-price .a-offscreen, #corePrice_feature_div .a-price .a-offscreen, #priceblock_ourprice",
-				hast,
-			),
-		);
+		const price = cleanText(select(SELECTORS.price, hast));
 		if (price) {
 			summaryItems.push(el("li", [txt(`Price: ${price}`)]));
 		}
-		const availability = cleanText(select("#availability", hast));
+		const availability = cleanText(select(SELECTORS.availability, hast));
 		if (availability) {
 			summaryItems.push(el("li", [txt(`Availability: ${availability}`)]));
 		}
-		const rating = cleanText(select("#acrPopover .a-icon-alt, #averageCustomerReviews .a-icon-alt", hast));
-		const reviewCount = cleanText(select("#acrCustomerReviewText", hast));
+		const rating = cleanText(select(SELECTORS.rating, hast));
+		const reviewCount = cleanText(select(SELECTORS.reviewCount, hast));
 		if (rating) {
 			summaryItems.push(el("li", [txt(`Rating: ${rating}${reviewCount ? ` (${reviewCount})` : ""}`)]));
 		}
@@ -184,9 +209,9 @@ export const amazonAdapter: SiteAdapter = {
 		let hasBodySection = false;
 
 		// Feature bullets ("About this item")
-		const bullets = select("#feature-bullets", hast);
+		const bullets = select(SELECTORS.bullets, hast);
 		if (bullets) {
-			stripAmazonNoise(bullets, ["script", "style", "button", ".a-expander-header", "#seeMoreDetailsLink"]);
+			stripAmazonNoise(bullets, BULLET_NOISE);
 			if (cleanText(bullets).length > 10) {
 				children.push(bullets);
 				hasBodySection = true;
@@ -194,14 +219,14 @@ export const amazonAdapter: SiteAdapter = {
 		}
 
 		// Product / book description & A+ content (Amazon ships several #aplus* containers; pick the richest non-empty one)
-		const description = select("#productDescription, #bookDescription_feature_div", hast);
+		const description = select(SELECTORS.description, hast);
 		if (description && cleanText(description).length > 20) {
 			stripAmazonNoise(description, APLUS_NOISE);
 			children.push(el("h2", [txt("Product Description")]));
 			children.push(description);
 			hasBodySection = true;
 		}
-		const aplusCandidates = selectAll("#aplus_feature_div, #aplus, #aplus3p_feature_div, .aplus-v2", hast);
+		const aplusCandidates = selectAll(SELECTORS.aplus, hast);
 		let bestAplus: Element | undefined;
 		let bestAplusLen = 40;
 		for (const candidate of aplusCandidates) {
@@ -219,19 +244,16 @@ export const amazonAdapter: SiteAdapter = {
 		}
 
 		// Technical specifications
-		const specs = select(
-			"#productDetails_techSpec_section_1, #productDetails_detailBullets_sections1, #detailBullets_feature_div",
-			hast,
-		);
+		const specs = select(SELECTORS.specs, hast);
 		if (specs && cleanText(specs).length > 20) {
-			stripAmazonNoise(specs, ["script", "style", "button"]);
+			stripAmazonNoise(specs, SPEC_NOISE);
 			children.push(el("h2", [txt("Product Details")]));
 			children.push(specs);
 			hasBodySection = true;
 		}
 
 		// Customer reviews
-		const reviews = selectAll('[data-hook="review"]', hast);
+		const reviews = selectAll(SELECTORS.reviews, hast);
 		const reviewNodes = reviews.flatMap(extractReview);
 		if (reviewNodes.length > 0) {
 			children.push(el("h2", [txt("Customer Reviews")]));

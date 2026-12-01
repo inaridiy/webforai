@@ -15,15 +15,16 @@ import { classList, isElement, property } from "./hast-fast";
  * loudly at module load rather than matching nothing.
  */
 
-type AttributeTest = { name: string; op: string; value: string };
-interface Compound {
+/** `name` is the HAST property name; `attribute` the attribute as written, lower-cased. */
+export type AttributeTest = { name: string; attribute: string; op: string; value: string };
+export interface Compound {
 	tag: string | undefined;
 	ids: string[];
 	classes: string[];
 	attributes: AttributeTest[];
 }
 /** A complex selector, rightmost compound first, each with the combinator that joins it to the compound on its left. */
-type Complex = Array<{ compound: Compound; combinator: " " | ">" }>;
+export type Complex = Array<{ compound: Compound; combinator: " " | ">" }>;
 
 export interface Selector {
 	readonly source: string;
@@ -46,7 +47,10 @@ const parseAttribute = (source: string, input: string): [AttributeTest, string] 
 	const [whole, name, op = "", double, single, bare] = match;
 	// HAST keys attributes by DOM property name: `class` is `className`, `tabindex` is `tabIndex`.
 	const key = find(html, (name as string).toLowerCase()).property;
-	return [{ name: key, op, value: double ?? single ?? bare ?? "" }, input.slice(whole.length)];
+	return [
+		{ name: key, attribute: (name as string).toLowerCase(), op, value: double ?? single ?? bare ?? "" },
+		input.slice(whole.length),
+	];
 };
 
 const parseCompound = (source: string, input: string): [Compound, string] => {
@@ -217,3 +221,23 @@ export const selectAllWith = (selector: Selector, root: Hast, first = false): El
 /** The first element of `root`'s subtree matching `selector`, in document order. */
 export const selectWith = (selector: Selector, root: Hast): Element | undefined =>
 	selectAllWith(selector, root, true)[0];
+
+/** Compiled selectors by source text, for callers that pass selector strings around. */
+const compiledSelectors = new Map<string, Selector>();
+
+/** {@link compileSelector}, compiled once per distinct source text. */
+export const compileCached = (source: string): Selector => {
+	let compiled = compiledSelectors.get(source);
+	if (!compiled) {
+		compiled = compileSelector(source);
+		compiledSelectors.set(source, compiled);
+	}
+	return compiled;
+};
+
+/** Every element of `root`'s subtree matching the selector list `source`, in document order. */
+export const querySelectorAll = (source: string, root: Hast): Element[] => selectAllWith(compileCached(source), root);
+
+/** The first element of `root`'s subtree matching the selector list `source`, in document order. */
+export const querySelector = (source: string, root: Hast): Element | undefined =>
+	selectWith(compileCached(source), root);

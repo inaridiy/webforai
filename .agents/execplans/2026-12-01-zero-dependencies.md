@@ -41,13 +41,29 @@ built-ins outside Node-only loaders).
       `tryContentSelector` (kept, now around the pluggable selector function). Library tests:
       449 passed. Corpus (60 captures; reader, agent, lite Markdown and the MDAST JSON):
       240/240 byte-identical with `main`'s source.
-- [ ] Amazon adapter and remaining built-in selectors on the internal engine; parity tests over
-      every built-in selector string; deep-nesting test.
+- [x] 2026-12-01 Amazon adapter (new in 5.2) on the internal engine; its selectors gathered in
+      one table. Audit of 5.2's other additions: the declarative adapters (MDN, Discourse,
+      ChatGPT, Claude, Bluesky, Mastodon, Starlight, Nextra, Mintlify, Fumadocs, …) already went
+      through `defineBuiltinSelectorAdapter`; the YouTube adapter, `structured-embeds.ts`,
+      `v4-signals.ts` and the normalizers run no CSS selectors. No engine extension was needed:
+      every built-in selector uses type, `#id`, `.class`, `[attr]`, `=`, `^=`, `*=` and the
+      descendant and child combinators. `selector.test.ts` reads every selector from the modules
+      that run it (190 distinct lists), generates markup that matches each one and a near miss,
+      and compares with `hast-util-select` (220 tests). One-off sweep over the 60 corpus
+      captures: 11,400 checks, 0 mismatches. Deep-nesting tests: 600, 1,000 and 2,000 levels of
+      `div`, unclosed `div`+`p`, nested `dl`/`dd` and `ul`/`li`, unclosed `blockquote` and `em`,
+      and a mix including tables, each under 100 ms in reader, agent, lite and no-extractor modes
+      after a warm-up (the existing cap of 256 levels in the parser holds); a thousand unclosed
+      `<p>` and `<dd>` keep every item. Corpus still 240/240 byte-identical with `main`.
 - [ ] Bundled build, self-contained declarations, zero `dependencies`, notices.
 - [ ] Tarball verification, sizes, speed, `bench:compare`, `gold:eval`.
 - [ ] Docs, changeset, final checks.
 
 ## Decision log
+
+- 2026-12-01 Flat runs of unclosed `<p>` or `<dd>` (one block each, no nesting) cost about 80 ms
+  per 600 blocks in reader mode, almost all of it the sequence model scoring each block; that is
+  ordinary page size cost, not a nesting problem, so the 100 ms bound applies to nesting only.
 
 - 2026-12-01 Baseline is `main`'s source with the workspace lockfile, not the published 5.2.0
   tarball. A fresh `npm i webforai@5.2.0` resolves newer `mdast-util-to-markdown` (2.2.5 against
