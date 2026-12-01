@@ -20,5 +20,8 @@ Faster and smaller, with the same Markdown on the evaluation corpus:
   (`wrangler deploy --minify`): 654 KiB / 312 KiB gzipped (925 / 385), lite 443 / 165 (713 / 238).
 - The package declares `"sideEffects": false`, and `defineSelectorAdapter`'s full CSS selector
   engine is bundled only when you import it.
+- The Hacker News adapter now extracts story listings (`/`, `/newest`, `/ask`, `/show`, `/jobs`,
+  paginated ranks and `More` links) and standalone comment streams (`/newcomments`, `/threads`) in
+  addition to item threads, instead of reducing listing pages to their first story.
 
 Bundled code's licenses are listed in `THIRD_PARTY_NOTICES.md`; all are MIT, ISC or BSD-2-Clause.
