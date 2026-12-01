@@ -9,7 +9,11 @@
 	},
 	"homepage": "https://webforai.dev/",
 	"bugs": "https://github.com/inaridiy/webforai/issues",
-	"keywords": ["ai", "web", "scraping"],
+	"keywords": [
+		"ai",
+		"web",
+		"scraping"
+	],
 	"private": true,
 	"packageManager": "pnpm@9.1.4",
 	"engines": {
@@ -41,5 +45,14 @@
 	},
 	"simple-git-hooks": {
 		"pre-commit": "pnpm format && pnpm lint && pnpm lint:repo && pnpm typecheck"
+	},
+	"pnpm": {
+		"overrides": {
+			"unist-util-visit": "^5.2.0",
+			"unist-util-visit-parents": "^6.1.0"
+		},
+		"patchedDependencies": {
+			"rehype-minify-whitespace@6.0.0": "patches/rehype-minify-whitespace@6.0.0.patch"
+		}
 	}
 }

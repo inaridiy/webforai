@@ -5,6 +5,7 @@ import { presetExtractors } from "./extractors";
 import { htmlToMarkdown } from "./html-to-markdown";
 import { htmlToMdast } from "./html-to-mdast";
 import { htmlToMarkdown as liteHtmlToMarkdown } from "./lite";
+import { parseHtml } from "./utils/parse-html";
 
 /** Every entry point's mode, as a caller would run it on untrusted HTML or HAST. */
 const modes = (): Record<string, (input: string | Root) => string> => {
@@ -82,6 +83,103 @@ describe("names that collide with Object.prototype", () => {
 			for (const tree of trees()) {
 				expect(() => htmlToMdast(tree), `htmlToMdast: ${name}`).not.toThrow();
 			}
+		}
+	});
+});
+
+/** Best of three after a warm-up, so one slow moment on a loaded machine does not fail a bound. */
+const fastest = (run: () => unknown): number => {
+	run();
+	let elapsed = Number.POSITIVE_INFINITY;
+	for (let attempt = 0; attempt < 3; attempt++) {
+		const started = performance.now();
+		run();
+		elapsed = Math.min(elapsed, performance.now() - started);
+	}
+	return elapsed;
+};
+
+describe("long runs of unclosed or stray tags", () => {
+	const n = 50_000;
+	/** Each was quadratic somewhere in the parser: from 0.7 to 16 seconds end to end at this size. */
+	const payloads: Record<string, string> = {
+		"dd and p in a dl": `<dl>${"<dd><p>a".repeat(n)}`,
+		"repeated body tags, then paragraphs": `${"<body>".repeat(n)}${"<p>a".repeat(n)}`,
+		"alternating h1 and h2": "<h1><h2>".repeat(n),
+		"nested noscript": "<noscript>".repeat(n),
+		"nested svg": "<svg>".repeat(n),
+		"nested math and mrow": "<math><mrow>".repeat(n),
+		"nested svg, then its end tags": `${"<svg>".repeat(n)}${"</svg>".repeat(n)}`,
+		"stray end tags after closed elements": `<dl>${"<dd><p>a".repeat(n / 2)}${"</zz>".repeat(n / 2)}`,
+		"stray end tags under deep nesting": `${"<span>".repeat(n / 2)}${"</zz>".repeat(n / 2)}`,
+		"forms in a form": `<form>${"<form><p>a".repeat(n / 2)}`,
+	};
+
+	it("parse in linear time", () => {
+		for (const [name, html] of Object.entries(payloads)) {
+			expect(
+				fastest(() => parseHtml(html)),
+				name,
+			).toBeLessThan(500);
+		}
+	});
+
+	it("convert with webforai/lite", () => {
+		// Past the parser, 50,000 blocks are an ordinary (large) page for the extractor and the
+		// Markdown stages; 5.2.0 took 2–4 seconds on the first three.
+		for (const [name, html] of Object.entries(payloads)) {
+			const started = performance.now();
+			expect(() => liteHtmlToMarkdown(html), name).not.toThrow();
+			expect(performance.now() - started, name).toBeLessThan(4000);
+		}
+	}, 120_000);
+});
+
+describe("runs of siblings that decide nothing about whitespace", () => {
+	const n = 10_000;
+	/** Whitespace minification scanned forward from each of them: about 20 seconds for 4,000. */
+	const payloads: Record<string, string> = {
+		"empty b": `${"<b></b>".repeat(n)}hello`,
+		"empty links": `${'<a href="x"></a>'.repeat(n)}hello`,
+		"whitespace-only b": `${"<b> </b>".repeat(n)}hello`,
+		"empty custom elements": `${"<x-y></x-y>".repeat(n)}hello`,
+		"empty labels": `${"<label></label>".repeat(n)}hello`,
+		"nested empty inlines": `${"<span><b></b></span>".repeat(n)}hello`,
+		"in a paragraph": `<p>${"<b></b>".repeat(n)}hello</p>`,
+	};
+
+	it("convert in linear time and keep the text", () => {
+		const convert = modes();
+		for (const [name, html] of Object.entries(payloads)) {
+			for (const mode of ["lite", "none"] as const) {
+				const run = convert[mode] as (input: string) => string;
+				expect(run(html).trim(), `${mode}: ${name}`).toBe("hello");
+				expect(
+					fastest(() => run(html)),
+					`${mode}: ${name}`,
+				).toBeLessThan(150);
+			}
+		}
+	});
+
+	it("keep the space an inline element holds between words", () => {
+		expect(liteHtmlToMarkdown("<p>a<b> </b>b</p>").trim()).toBe("a b");
+		expect(liteHtmlToMarkdown("<p>a<b></b>b</p>").trim()).toBe("ab");
+	});
+});
+
+describe("code blocks built to make language guessing backtrack", () => {
+	it("convert quickly", () => {
+		const blocks = {
+			"blank lines": `<p>a</p><pre>x${"\n".repeat(100_000)}y:</pre>`,
+			"blank lines with spaces": `<p>a</p><pre>${" \n".repeat(100_000)}x</pre>`,
+			"unclosed brackets": `<pre>${"[".repeat(200_000)}</pre>`,
+		};
+		for (const [name, html] of Object.entries(blocks)) {
+			expect(
+				fastest(() => liteHtmlToMarkdown(html)),
+				name,
+			).toBeLessThan(500);
 		}
 	});
 });

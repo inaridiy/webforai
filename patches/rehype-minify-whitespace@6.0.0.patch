@@ -1,0 +1,210 @@
+diff --git a/lib/index.js b/lib/index.js
+index 055762bc827276eebf0c6057a05326ac469413be..3316986e685674de49c227a56a9ea4f28227d38b 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -38,13 +38,14 @@
+  *   Whether there is a break before (default: `false`).
+  * @property {boolean | undefined} [after]
+  *   Whether there is a break after (default: `false`).
++ * @property {WeakMap<Nodes, boolean | undefined>} inner
++ *   webforai: boundaries already found inside nodes, see `innerBoundary`.
+  *
+  * @typedef {'normal' | 'nowrap' | 'pre' | 'pre-wrap'} Whitespace
+  *   Whitespace setting.
+  */
+ 
+ import {embedded} from 'hast-util-embedded'
+-import {isElement} from 'hast-util-is-element'
+ import {whitespace} from 'hast-util-whitespace'
+ import {convert} from 'unist-util-is'
+ import {blocks} from './block.js'
+@@ -54,6 +55,32 @@ import {skippable as skippables} from './skippable.js'
+ /** @type {Options} */
+ const emptyOptions = {}
+ const ignorableNode = convert(['doctype', 'comment'])
++// webforai: element tests by set lookup; `isElement(node, list)` compiled the list into a chain of
++// tests on every call.
++const isContent = elementIn(contents)
++const isBlock = elementIn(blocks)
++const isSkippable = elementIn(skippables)
++
++/**
++ * webforai: `isElement(node, names)` with the names in a set.
++ *
++ * @param {Array<string>} names
++ *   Tag names.
++ * @returns {(node: Nodes) => boolean}
++ *   Whether `node` is an element with one of `names`.
++ */
++function elementIn(names) {
++  const set = new Set(names)
++  return function (node) {
++    return (
++      typeof node === 'object' &&
++      node !== null &&
++      node.type === 'element' &&
++      typeof node.tagName === 'string' &&
++      set.has(node.tagName)
++    )
++  }
++}
+ 
+ /**
+  * Minify whitespace.
+@@ -76,7 +103,7 @@ export default function rehypeMinifyWhitespace(options) {
+    *   Nothing.
+    */
+   return function (tree) {
+-    minify(tree, {collapse, whitespace: 'normal'})
++    minify(tree, {collapse, whitespace: 'normal', inner: new WeakMap()})
+   }
+ }
+ 
+@@ -168,11 +195,17 @@ function all(parent, state) {
+   const children = parent.children
+   let length = children.length
+   let index = -1
++  // webforai: the boundary after each child, found in one pass from the end rather than by
++  // scanning forward from every child, which was quadratic on long runs of siblings that decide
++  // nothing (empty inline elements, comments, whitespace). Siblings after the current one are not
++  // changed before their turn, so the boundaries do not change either. Indexed by original position.
++  const afters = collapsableAfters(children, after, state.inner)
++  let position = -1
+ 
+   while (++index < length) {
+     const result = minify(children[index], {
+       ...state,
+-      after: collapsableAfter(children, index, after),
++      after: afters[++position],
+       before
+     })
+ 
+@@ -195,30 +228,86 @@ function all(parent, state) {
+ }
+ 
+ /**
++ * webforai: for every node of `nodes`, what `collapsableAfter(nodes, index, after)` returned.
++ *
+  * @param {Array<Nodes>} nodes
+  *   Nodes.
+- * @param {number} index
+- *   Index.
+- * @param {boolean | undefined} [after]
+- *   Whether there is a break after `nodes` (default: `false`).
++ * @param {boolean | undefined} after
++ *   Whether there is a break after `nodes`.
++ * @param {WeakMap<Nodes, boolean | undefined>} inner
++ *   Boundaries already found inside nodes.
++ * @returns {Array<boolean | undefined>}
++ *   Whether there is a break after the node at each index.
++ */
++function collapsableAfters(nodes, after, inner) {
++  /** @type {Array<boolean | undefined>} */
++  const result = new Array(nodes.length)
++  let next = after
++  let index = nodes.length
++
++  while (index--) {
++    result[index] = next
++    const boundary = boundaryOf(nodes[index], inner)
++
++    if (typeof boundary === 'boolean') {
++      next = boundary
++    }
++  }
++
++  return result
++}
++
++/**
++ * webforai: the boundary `node` makes for the whitespace before it, looking inside it when it is
++ * not one itself (what one step of the former `collapsableAfter` loop computed).
++ *
++ * @param {Nodes} node
++ *   Node.
++ * @param {WeakMap<Nodes, boolean | undefined>} inner
++ *   Boundaries already found inside nodes.
+  * @returns {boolean | undefined}
+- *   Whether there is a break after the node at `index`.
++ *   Boundary.
+  */
+-function collapsableAfter(nodes, index, after) {
+-  while (++index < nodes.length) {
+-    const node = nodes[index]
+-    let result = inferBoundary(node)
++function boundaryOf(node, inner) {
++  const result = inferBoundary(node)
+ 
+-    if (result === undefined && 'children' in node && !skippable(node)) {
+-      result = collapsableAfter(node.children, -1)
+-    }
++  if (result === undefined && 'children' in node && !skippable(node)) {
++    return innerBoundary(node, inner)
++  }
++
++  return result
++}
++
++/**
++ * webforai: the first boundary inside `node` (what `collapsableAfter(node.children, -1)` returned),
++ * found once per node: a node's children do not change before the node's own turn.
++ *
++ * @param {Parents} node
++ *   Node.
++ * @param {WeakMap<Nodes, boolean | undefined>} inner
++ *   Boundaries already found inside nodes.
++ * @returns {boolean | undefined}
++ *   Boundary.
++ */
++function innerBoundary(node, inner) {
++  if (inner.has(node)) {
++    return inner.get(node)
++  }
++
++  /** @type {boolean | undefined} */
++  let result
+ 
+-    if (typeof result === 'boolean') {
+-      return result
++  for (const child of node.children) {
++    const boundary = boundaryOf(child, inner)
++
++    if (typeof boundary === 'boolean') {
++      result = boundary
++      break
+     }
+   }
+ 
+-  return after
++  inner.set(node, result)
++  return result
+ }
+ 
+ /**
+@@ -265,7 +354,7 @@ function inferBoundary(node) {
+  *   Whether `node` is skippable.
+  */
+ function content(node) {
+-  return embedded(node) || isElement(node, contents)
++  return embedded(node) || isContent(node)
+ }
+ 
+ /**
+@@ -277,7 +366,7 @@ function content(node) {
+  *   Whether `node` is block-like.
+  */
+ function blocklike(node) {
+-  return isElement(node, blocks)
++  return isBlock(node)
+ }
+ 
+ /**
+@@ -290,7 +379,7 @@ function skippable(node) {
+   return (
+     Boolean(node.type === 'element' && node.properties.hidden) ||
+     ignorableNode(node) ||
+-    isElement(node, skippables)
++    isSkippable(node)
+   )
+ }
+ 
