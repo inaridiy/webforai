@@ -1,6 +1,7 @@
 /**
  * Lightweight entry point: full Markdown conversion, site adapters, and the learned GBDT
- * extractor without the neural sequence model weights. Designed for strict bundle-size budgets.
+ * extractor without the neural sequence model or agent role model weights. Designed for strict
+ * bundle-size budgets.
  */
 
 import type { Nodes as Hast } from "hast";
@@ -12,10 +13,9 @@ import type { ExtractParams, Extractor } from "./extractors/types";
 import {
 	type HtmlToMarkdownOptions,
 	type HtmlToMarkdownResult,
-	htmlToMarkdown as baseHtmlToMarkdown,
-	htmlToMarkdownWithMetadata as baseHtmlToMarkdownWithMetadata,
-} from "./html-to-markdown";
-import { type HtmlToMdastOptions, htmlToMdast as baseHtmlToMdast } from "./html-to-mdast";
+	htmlToMarkdownWithMetadataUsing,
+} from "./html-to-markdown-core";
+import { type HtmlToMdastOptions, htmlToMdastWithDefault } from "./html-to-mdast-core";
 
 const liteKiwame = /* @__PURE__ */ createKiwameExtractor({ neuralModel: null });
 
@@ -29,14 +29,14 @@ export const liteExtractor: Extractor = (params: ExtractParams): Hast => {
 };
 
 export const htmlToMdast = (htmlOrHast: string | Hast, options?: HtmlToMdastOptions): Mdast =>
-	baseHtmlToMdast(htmlOrHast, { extractors: liteExtractor, ...options });
+	htmlToMdastWithDefault(htmlOrHast, liteExtractor, options);
 
 export const htmlToMarkdownWithMetadata = (
 	htmlOrHast: string | Hast,
 	options?: HtmlToMarkdownOptions,
-): HtmlToMarkdownResult => baseHtmlToMarkdownWithMetadata(htmlOrHast, { extractors: liteExtractor, ...options });
+): HtmlToMarkdownResult => htmlToMarkdownWithMetadataUsing(htmlOrHast, liteExtractor, options);
 
 export const htmlToMarkdown = (htmlOrHast: string | Hast, options?: HtmlToMarkdownOptions): string =>
-	baseHtmlToMarkdown(htmlOrHast, { extractors: liteExtractor, ...options });
+	htmlToMarkdownWithMetadata(htmlOrHast, options).markdown;
 
 export type { HtmlToMarkdownOptions, HtmlToMarkdownResult, HtmlToMdastOptions };
