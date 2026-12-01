@@ -167,7 +167,7 @@ Same accuracy, about half the tokens.
 
 | | Install | Use it for |
 | --- | --- | --- |
-| **Library** — [`webforai`](https://www.npmjs.com/package/webforai) | `npm i webforai` | HTML you already have, in your own code. Node.js (ESM and CommonJS), Cloudflare Workers and browsers; about 375 KB gzipped in a Worker, 230 KB with `webforai/lite`. [Getting started →](https://webforai.dev/getting-started) |
+| **Library** — [`webforai`](https://www.npmjs.com/package/webforai) | `npm i webforai` | HTML you already have, in your own code. Node.js (ESM and CommonJS), Cloudflare Workers and browsers; no runtime dependencies; about 310 KB gzipped in a Worker, 165 KB with `webforai/lite`. [Getting started →](https://webforai.dev/getting-started) |
 | **CLI** — [`webforai-cli`](https://www.npmjs.com/package/webforai-cli) | `npx webforai-cli <url>` | The shell, scripts and AI agents (it ships an Agent Skill). [CLI →](https://webforai.dev/cli) |
 | **Hosted API** — [webforai platform](https://platform.webforai.dev) | API key | JavaScript rendering, proxies, and crawling whole sites to Markdown and `llms.txt`. 1,000 free credits a month. [Platform docs →](https://webforai.dev/platform) |
 

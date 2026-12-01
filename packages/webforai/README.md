@@ -170,9 +170,10 @@ Same accuracy, about half the tokens.
 | `webforai/loaders/puppeteer` | the same with Puppeteer | Node.js | `puppeteer` |
 | `webforai/loaders/cf-puppeteer` | the same with Cloudflare Browser Rendering | Workers | `@cloudflare/puppeteer` |
 
-Browser drivers are optional peer dependencies: installing `webforai` never installs them. The
-library uses no Node.js built-ins, is about 375 KB gzipped in a minified Worker (230 KB with
-`webforai/lite`, which keeps less of the page), and runs there without `nodejs_compat`;
+`webforai` has no runtime dependencies, and browser drivers are optional peer dependencies:
+installing `webforai` installs nothing else. The library uses no Node.js built-ins, is about
+310 KB gzipped in a minified Worker (165 KB with `webforai/lite`, which keeps less of the page),
+and runs there without `nodejs_compat`;
 [Embedding in your project](https://webforai.dev/embedding) has the details and bundle sizes.
 
 ## Hosted platform
