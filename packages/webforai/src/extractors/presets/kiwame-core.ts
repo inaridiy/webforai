@@ -438,7 +438,7 @@ const liftCollapsed = (
 };
 
 /** Weight of the sequence model when averaged with the GBDT, chosen with the threshold. */
-export const NEURAL_WEIGHT = 0.85;
+export const NEURAL_WEIGHT = 0.6;
 
 const blend = (
 	blocks: TextBlock[],
