@@ -70,10 +70,66 @@ built-ins outside Node-only loaders).
       ISC). `dependencies` removed; the 14 former runtime dependencies are dev dependencies.
       `defineSelectorAdapter` moved to `adapters/define-selector-adapter.ts`, the only module
       importing `hast-util-select`. Repo typecheck, build and the 1,270 tests pass.
-- [ ] Tarball verification, sizes, speed, `bench:compare`, `gold:eval`.
-- [ ] Docs, changeset, final checks.
+- [x] 2026-12-01 `defineSelectorAdapter` gets an ESM chunk of its own and the package declares
+      `"sideEffects": false`: an esbuild consumer importing only `htmlToMarkdown` from `webforai`
+      no longer carries `hast-util-select` (it did, inside `dist/index.js`).
+- [x] 2026-12-01 Tarball (`pnpm pack`, clean folder outside the repository, npm 11.12):
+      1.12 MB packed, 3.44 MB unpacked, 52 files (5.2.0: 580 KB, 1.54 MB, 265 files).
+      `npm i ./webforai-*.tgz` adds 1 package, `node_modules` 3.5 MB (5.2.0: 102 packages,
+      15 MB). ESM `import` and CJS `require` of `webforai`, `webforai/lite`,
+      `webforai/loaders/fetch`, `webforai/loaders/geometry` and `webforai/platform` work;
+      `htmlToMarkdown` (headings, links, GFM table, fenced code, MathML as LaTeX),
+      `htmlToMarkdownWithMetadata`, `htmlToMdast`, `mdastToMarkdown`, `presetExtractors("agent")`
+      and `loadHtml` on example.com produce the expected Markdown. `tsc --strict` with
+      `skipLibCheck: false`, no `@types/*`, on `.ts`, `.mts` and `.cts` consumers importing every
+      portable subpath and `webforai/types`: 0 errors under `bundler`, `node16` and `nodenext`
+      (5.2.0 fails `node16` with TS1479 on `mdast-util-to-markdown`). Without the DOM lib both
+      versions need `AbortSignal` from somewhere (`@types/node` or `lib.dom`).
+- [x] 2026-12-01 Sizes, same harness for both versions (5.2.0 installed from npm). Browser, esbuild
+      0.19 `--platform=browser --minify`: `htmlToMarkdown` from `webforai` 881 KB / 369 KB gzip →
+      646 / 311; from `webforai/lite` 664 / 216 → 429 / 160; with `defineSelectorAdapter` too
+      690 / 321; `createPlatformClient` 4 / 2 and `loadHtml` 1 / 1 (unchanged). Worker with
+      `loaders/fetch`, wrangler 4.120 `deploy --dry-run`: `--minify` 925 / 385 KiB → 649 / 311,
+      lite 713 / 238 → 437 / 164; defaults 1,558 / 462 → 980 / 355, lite 1,341 / 314 → 764 / 208.
+- [x] 2026-12-01 Speed, interleaved over the 60 corpus captures (6 rounds, first discarded,
+      per-capture median, built `dist` of each): 5.2.0 from npm 3.96 s, `main` with the lockfile
+      3.86 s, this branch 2.73 s (−29%); lite 3.07 / 2.97 / 1.87 s. Corpus Markdown (reader,
+      agent, lite and MDAST JSON) of the packed ESM and CJS builds: 240/240 byte-identical with
+      `main`.
+- [x] 2026-12-01 `gold:eval --sets=wceb,wcxb-dev,webmainbench` found a parser difference: three
+      WCXB dev pages lost almost everything (F1 0.8 → 0.0) because htmlparser2 reads
+      `<![CDATA[` up to `]]>` in HTML content (the spec: a bogus comment up to the first `>`), and
+      three WebMainBench pages kept `textarea` text undecoded (htmlparser2 decodes entities only in
+      `title`; the spec treats `textarea` the same). Fixed in the vendored tokenizer and parser,
+      marked "webforai", with parse5 comparison tests. Rerun at `2e58aed`, paired with `main`'s
+      built `dist` on the same sets (`main` and the 5.2 release run score every page identically):
+      WCEB 0.8968 (main 0.8966; 63 pages differ), WCXB dev 0.8525 (0.8518; 12), WebMainBench
+      0.8607 (0.8607; 11); all pages +0.000 [−0.000, +0.000]; recall under 0.5: WCEB 6.37%
+      (6.40%), WCXB dev 6.41% (6.48%), WebMainBench 5.01% (5.01%); no crashes. The largest
+      remaining drop is one CleanEval page (−0.28, see the decision log).
+- [x] 2026-12-01 `wcxb-test`, once, after every source change (`2e58aed`): F1 0.878 against the
+      5.2 release run's 0.879, −0.001 [−0.004, +0.002]; 3 of 511 pages differ (2 down, 1 up);
+      recall under 0.5 4.7% (4.5%); no crashes. Not inspected page by page; nothing was changed
+      after it.
+- [x] 2026-12-01 `bench:compare --no-summary` at `2e58aed` (load ≈ 1.2; the committed summary
+      is left at the 5.2 release run): checks 75/75 (89/89 with the excluded ones), code 737/750,
+      tables 24/64, nav leak 4 captures, boilerplate 0, empty 2, all as in 5.2; corpus time
+      3.17 s (5.2 release run 4.37 s) against 11.19 s for Readability + Turndown and 12.14 s for
+      Defuddle.
+- [x] 2026-12-01 Docs: `docs/specs/packages.md` revision note, embedding page (install footprint,
+      self-contained declarations, runtimes, bundle sizes), installation page, docs home,
+      READMEs; changeset `zero-runtime-dependencies` (minor), with the cherry-picked patch
+      changeset folded in.
+- [ ] Final format, lint, typecheck, build, platform and site builds, tests; clean tree.
 
 ## Decision log
+
+- 2026-12-01 Not reproduced, left for later: the adoption agency's handling of a formatting
+  element left open across a block (`<b><p>Name: </b>…</p>`). parse5 moves the paragraph out of
+  the `<b>` and reopens the `<b>` inside it; this parser keeps the paragraph inside. One
+  CleanEval page loses 0.28 F1 to it. Doing it properly needs the vendored parser's open-element
+  stack to follow the tree's (htmlparser2 would otherwise still hold the `<b>` open), so it is a
+  change of its own, measured on the public sets before `wcxb-test`.
 
 - 2026-12-01 `platform: "neutral"` with `mainFields: ["module", "main"]`: no `browser` or `node`
   export condition. `decode-named-character-reference`'s `browser` build decodes entities through
