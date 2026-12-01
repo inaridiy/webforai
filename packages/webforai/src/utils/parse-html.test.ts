@@ -56,6 +56,12 @@ describe("parseHtml matches parse5 where conversion depends on it", () => {
 		"comments and processing instructions": '<p>a<!-- c -->b<?> c<?xml version="1.0"?></p>',
 		"void and self-closing elements": "<p>a<br>b<img src=x.png alt=y><div/>c</div></p>",
 		"script and style bodies are raw text": "<script>if (a < b) { x = '</p>' }</script><style>p > a {}</style>",
+		"CDATA in HTML content is a comment that ends at the first >":
+			'<head><![CDATA[ x > y ]]></head><body><div class="page"><p>body</p></div><![CDATA[a]]>b</body>',
+		"title and textarea decode entities; script, style and xmp do not":
+			"<title>a &amp; b</title><textarea>&lt;p&gt; &amp;amp;</textarea><xmp>&lt;x&gt;</xmp><script>&lt;</script>",
+		"CDATA in SVG and MathML is text":
+			"<svg><text><![CDATA[a < b]]></text></svg><math><mi><![CDATA[x]]></mi></math><p><![CDATA[c]]>d</p>",
 	};
 	for (const [name, html] of Object.entries(cases)) {
 		it(name, () => {

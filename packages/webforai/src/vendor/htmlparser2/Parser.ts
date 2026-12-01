@@ -1,5 +1,6 @@
 // Vendored from htmlparser2 10.1.0 (MIT, see THIRD_PARTY_NOTICES.md): https://github.com/fb55/htmlparser2/blob/master/src/Parser.ts
-// Modified: this header, the import path below, and the `acceptsEndTag` handler hook (marked "webforai").
+// Modified: this header, the import path below, the `acceptsEndTag` handler hook and `inForeignContent`
+// (marked "webforai").
 // Vendored rather than imported because the package entry point pulls in domutils,
 // dom-serializer and a second copy of entities (about 75 KB minified) that bundlers do not drop.
 import Tokenizer, { type Callbacks, QuoteType } from "./Tokenizer";
@@ -511,12 +512,18 @@ export class Parser implements Callbacks {
         this.startIndex = endIndex + 1;
     }
 
+    /** @internal webforai: lets the tokenizer read CDATA sections only in SVG and MathML. */
+    inForeignContent(): boolean {
+        return this.foreignContext[0] === true;
+    }
+
     /** @internal */
     oncdata(start: number, endIndex: number, offset: number): void {
         this.endIndex = endIndex;
         const value = this.getSlice(start, endIndex - offset);
 
-        if (!this.htmlMode || this.options.recognizeCDATA) {
+        // webforai: a CDATA section in SVG or MathML is text, as in the HTML spec.
+        if (!this.htmlMode || this.options.recognizeCDATA || this.foreignContext[0]) {
             this.cbs.oncdatastart?.();
             this.cbs.ontext?.(value);
             this.cbs.oncdataend?.();

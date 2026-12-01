@@ -1,5 +1,7 @@
 // Vendored from htmlparser2 10.1.0 (MIT, see THIRD_PARTY_NOTICES.md): https://github.com/fb55/htmlparser2/blob/master/src/Tokenizer.ts
-// Unmodified except this header and the import path below. The package entry point pulls in domutils,
+// Modified: this header, the import path below, CDATA outside foreign content and entities in
+// `textarea` (marked "webforai").
+// Vendored rather than imported because the package entry point pulls in domutils,
 // dom-serializer and a second copy of entities (about 75 KB minified) that bundlers do not drop.
 import {
     EntityDecoder,
@@ -113,6 +115,8 @@ export interface Callbacks {
     onattribend(quote: QuoteType, endIndex: number): void;
     onattribname(start: number, endIndex: number): void;
     oncdata(start: number, endIndex: number, endOffset: number): void;
+    /** webforai: whether the open element is SVG or MathML, where `<![CDATA[` starts a CDATA section. */
+    inForeignContent?(): boolean;
     onclosetag(start: number, endIndex: number): void;
     oncomment(start: number, endIndex: number, endOffset: number): void;
     ondeclaration(start: number, endIndex: number): void;
@@ -278,7 +282,8 @@ export default class Tokenizer {
         if ((c | 0x20) === this.currentSequence[this.sequenceIndex]) {
             this.sequenceIndex += 1;
         } else if (this.sequenceIndex === 0) {
-            if (this.currentSequence === Sequences.TitleEnd) {
+            // webforai: `textarea` is RCDATA like `title` in the HTML spec, so its entities decode too.
+            if (this.currentSequence === Sequences.TitleEnd || this.currentSequence === Sequences.TextareaEnd) {
                 // We have to parse entities in <title> tags.
                 if (this.decodeEntities && c === CharCodes.Amp) {
                     this.startEntity();
@@ -296,6 +301,13 @@ export default class Tokenizer {
     private stateCDATASequence(c: number): void {
         if (c === Sequences.Cdata[this.sequenceIndex]) {
             if (++this.sequenceIndex === Sequences.Cdata.length) {
+                // webforai: in HTML content the spec reads `<![CDATA[` as a bogus comment that
+                // ends at the first `>`, not at `]]>`; a stray one must not swallow the page.
+                if (!this.xmlMode && !this.cbs.inForeignContent?.()) {
+                    this.sequenceIndex = 0;
+                    this.state = State.InSpecialComment;
+                    return;
+                }
                 this.state = State.InCommentLike;
                 this.currentSequence = Sequences.CdataEnd;
                 this.sequenceIndex = 0;
