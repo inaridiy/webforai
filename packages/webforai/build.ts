@@ -152,8 +152,11 @@ const checkOutputs = (metafile: Metafile, outdir: string, format: "esm" | "cjs")
 	}
 };
 
-/** Bundles the declarations of every entry point, inlining the AST and Markdown types they use. */
-const buildTypes = async (): Promise<void> => {
+/**
+ * Bundles the declarations of every entry point, inlining the AST and Markdown types they use.
+ * Returns the files they were built from, so that the packages inlined get their notices too.
+ */
+const buildTypes = async (): Promise<string[]> => {
 	const staging = "./dist/.types-staging";
 	execFileSync("tsc", ["--project", "tsconfig.build.json", "--emitDeclarationOnly", "--outDir", staging], {
 		stdio: "inherit",
@@ -176,17 +179,26 @@ const buildTypes = async (): Promise<void> => {
 	// The same declarations twice: `dist/types` is ESM (the package's `"type": "module"`), and
 	// `dist/cjs/types` is CommonJS (under `dist/cjs/package.json`), so that TypeScript's `node16`
 	// resolution sees declarations of the format each `exports` condition loads.
+	const sources = new Set<string>();
 	for (const dir of TYPES_DIRS) {
-		await bundle.write({
+		const { output } = await bundle.write({
 			dir,
 			format: "es",
 			entryFileNames: "[name].d.ts",
 			chunkFileNames: (chunk) => `chunks/${chunk.name.replace(/\.d$/, "")}-[hash].d.ts`,
 		});
+		for (const chunk of output) {
+			if (chunk.type === "chunk") {
+				for (const id of chunk.moduleIds) {
+					sources.add(path.relative(process.cwd(), id));
+				}
+			}
+		}
 		checkTypes(dir);
 	}
 	await bundle.close();
 	fs.rmSync(staging, { recursive: true, force: true });
+	return [...sources];
 };
 
 /** Declarations may import only each other and the optional peers. */
@@ -309,20 +321,22 @@ const readBundledPackage = (dir: string): BundledPackage => {
 	};
 };
 
-/** Every bundled package must carry a permissive license and have its notice in THIRD_PARTY_NOTICES.md. */
-const checkNotices = (metafiles: Metafile[]): void => {
-	const dirs = new Set(
-		metafiles.flatMap((metafile) => Object.keys(metafile.inputs).map(packageDirOf)).filter(Boolean) as string[],
-	);
+/**
+ * Every bundled package — code in the bundles, or type declarations inlined into `dist/types` —
+ * must carry a permissive license and have its notice in THIRD_PARTY_NOTICES.md.
+ */
+const checkNotices = (inputs: string[]): void => {
+	const dirs = new Set(inputs.map(packageDirOf).filter(Boolean) as string[]);
 	const packages = [...dirs]
 		.map(readBundledPackage)
 		.sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
 	const sections = packages.map(
 		(pkg) => `### ${pkg.name}@${pkg.version}\n\n${pkg.license} — <${pkg.homepage}>\n\n\`\`\`\n${pkg.text}\n\`\`\`\n`,
 	);
-	const generated = `${NOTICES_MARKER}\n\n## Bundled packages\n\n\`dist/\` bundles the following packages (${
-		packages.length
-	}), so that \`webforai\` installs no dependencies. Their licenses follow.\n\n${sections.join("\n")}`;
+	const generated = `${NOTICES_MARKER}\n\n## Bundled packages\n\n\`dist/\` bundles the code of the following packages, or for \`@types/*\` their type declarations
+(${packages.length} packages), so that \`webforai\` installs no dependencies. Their licenses follow.\n\n${sections.join(
+		"\n",
+	)}`;
 
 	const notices = fs.readFileSync("./THIRD_PARTY_NOTICES.md", "utf8");
 	const markerAt = notices.indexOf(NOTICES_MARKER);
@@ -350,6 +364,10 @@ if (isWatch) {
 	writeCommonJsMarker("./dist/cjs");
 	checkOutputs(esm.metafile as Metafile, "./dist", "esm");
 	checkOutputs(cjs.metafile as Metafile, "./dist/cjs", "cjs");
-	checkNotices([esm.metafile as Metafile, cjs.metafile as Metafile]);
-	await buildTypes();
+	const typeSources = await buildTypes();
+	checkNotices([
+		...Object.keys((esm.metafile as Metafile).inputs),
+		...Object.keys((cjs.metafile as Metafile).inputs),
+		...typeSources,
+	]);
 }

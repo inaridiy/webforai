@@ -67,7 +67,7 @@ built-ins outside Node-only loaders).
       on the full entry), a declaration imports anything but its own chunks and the peers or
       augments a module, a bundled package is not MIT/ISC/BSD/Apache, or THIRD_PARTY_NOTICES.md
       is not what `build:notices` generates from the bundled packages (54 packages, all MIT or
-      ISC). `dependencies` removed; the 14 former runtime dependencies are dev dependencies.
+      ISC; 57 once the `@types/*` inlined into the declarations were added, see below). `dependencies` removed; the 14 former runtime dependencies are dev dependencies.
       `defineSelectorAdapter` moved to `adapters/define-selector-adapter.ts`, the only module
       importing `hast-util-select`. Repo typecheck, build and the 1,270 tests pass.
 - [x] 2026-12-01 `defineSelectorAdapter` gets an ESM chunk of its own and the package declares
@@ -120,6 +120,20 @@ built-ins outside Node-only loaders).
       self-contained declarations, runtimes, bundle sizes), installation page, docs home,
       READMEs; changeset `zero-runtime-dependencies` (minor), with the cherry-picked patch
       changeset folded in.
+- [x] 2026-12-01 Review follow-ups: THIRD_PARTY_NOTICES.md also covers the packages whose types
+      `rollup-plugin-dts` inlines (`@types/hast`, `@types/mdast`, `@types/unist`; collected from
+      the declaration bundle's module ids and checked like the code bundles), and its htmlparser2
+      section lists the marked modifications; `package.cjs.json` removed (the build writes the
+      marker); the deep-nesting bound is checked on the best of three runs. Verified from the
+      tarball repacked at this point: an esbuild consumer bundle (`--platform=browser --minify`)
+      of `htmlToMarkdown`, `htmlToMdast` and `presetExtractors` from `webforai`, and of
+      `webforai/lite`, run over the corpus: 240/240 byte-identical with `main`, as is the packed
+      CommonJS build; no `process` in any portable output, `Buffer` only in `entities`' guarded
+      fallback for runtimes without `atob`. A consumer typed with its own `@types/hast` 3 and
+      `@types/mdast` 4 passes its trees in and assigns `htmlToMdast`'s result to its `mdast`
+      types with 0 errors (`skipLibCheck: false`); `bundler`, `node16` and `nodenext` still 0.
+      Platform and evals typecheck against the new declarations. Speed after the parser fix,
+      same method: 5.2.0 from npm 4.07 s, this branch 2.85 s (−30%); lite 3.16 / 1.96 s.
 - [x] 2026-12-01 Final `format:fix`, `lint:fix`, `typecheck`, `build`, platform and site builds,
       `test --run` (82 files, 1,273 tests) pass; the tarball repacked from the final commit gives
       the same install, smoke, `tsc` and size results as above. Verification folders removed.

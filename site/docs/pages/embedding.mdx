@@ -64,7 +64,8 @@ dependencies.
 ## Runtimes
 
 `webforai`, `webforai/lite`, `webforai/platform` and `webforai/loaders/fetch` use no Node.js
-built-ins, `process` or `Buffer`.
+built-ins and need neither `process` nor `Buffer` (a bundled entity decoder falls back to
+`Buffer` only where `atob` is missing, which no current runtime is).
 
 - **Node.js** — ESM (`import`) and CommonJS (`require`) builds, with TypeScript declarations
   for both, selected through the package's `exports`.

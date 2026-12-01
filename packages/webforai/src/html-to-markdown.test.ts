@@ -570,10 +570,13 @@ describe("parsing limits", () => {
 				};
 				for (const [mode, convert] of Object.entries(modes)) {
 					convert(); // warm-up: the first call compiles the models and the handlers
-					const started = performance.now();
-					const markdown = convert();
-					const elapsed = performance.now() - started;
-					expect(markdown, mode).toContain("Deep text here.");
+					// Best of three, so one slow moment on a loaded machine does not fail the bound.
+					let elapsed = Number.POSITIVE_INFINITY;
+					for (let run = 0; run < 3; run++) {
+						const started = performance.now();
+						expect(convert(), mode).toContain("Deep text here.");
+						elapsed = Math.min(elapsed, performance.now() - started);
+					}
 					expect(elapsed, mode).toBeLessThan(100);
 				}
 			});
