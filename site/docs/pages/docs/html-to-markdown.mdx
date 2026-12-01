@@ -125,6 +125,10 @@ const html = "<article><p>Hello, world!</p></article>";
 const markdown = htmlToMarkdown(html, { extractors: presetExtractors("agent") });
 ```
 
+`webforai/lite` exports the same `htmlToMarkdown`, `htmlToMarkdownWithMetadata` and
+`htmlToMdast` whose default is the site adapters, then kiwame without its sequence model: a
+smaller bundle that keeps less of the page ([Embedding](/embedding#bundle-size)).
+
 You can define your own functions in addition to the presets:
 
 ```ts twoslash

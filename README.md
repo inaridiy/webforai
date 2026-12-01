@@ -126,28 +126,28 @@ Measured against other converters on the same pages.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="site/docs/public/images/benchmark-dark.svg">
-  <img alt="On 511 held-out WCXB pages, F1: webforai 0.877, Trafilatura 0.860, Defuddle 0.855, Readability + Turndown 0.831. Pages that lose half their content on WebMainBench: webforai 5.1%, Trafilatura 10.2%, Defuddle 11.5%, Readability + Turndown 12.6%. Code blocks kept on 60 pages: webforai 98%, Trafilatura 41%, Defuddle 90%, Readability + Turndown 45%" src="site/docs/public/images/benchmark-light.svg" width="100%">
+  <img alt="On 511 held-out WCXB pages, F1: webforai 0.879, Trafilatura 0.860, Defuddle 0.855, Readability + Turndown 0.831. Pages that lose half their content on WebMainBench: webforai 5.0%, Trafilatura 10.2%, Defuddle 11.5%, Readability + Turndown 12.6%. Code blocks kept on 60 pages: webforai 98%, Trafilatura 41%, Defuddle 90%, Readability + Turndown 45%" src="site/docs/public/images/benchmark-light.svg" width="100%">
 </picture>
 
 ### Reader mode: is the page kept?
 
 Every extractor returns most pages well; they differ in how many they get wrong. On
 [WebMainBench](https://arxiv.org/abs/2511.23119) (7,809 annotated pages) webforai
-loses half of the content on **5.1%** of pages; Trafilatura, Defuddle and Readability + Turndown
+loses half of the content on **5.0%** of pages; Trafilatura, Defuddle and Readability + Turndown
 on 10–13%. On the 511 held-out pages of [WCXB](https://arxiv.org/abs/2605.21097) — articles,
-forums, products, listings, documentation — its F1 is **0.877** against 0.860, 0.855 and 0.831.
+forums, products, listings, documentation — its F1 is **0.879** against 0.860, 0.855 and 0.831.
 On [WCEB](https://github.com/chatnoir-eu/web-content-extraction-benchmark), 3,985 older news
-pages, it scores 0.896, level with Trafilatura's 0.900, and 0.924 when reader comments are kept
+pages, it scores 0.897, level with Trafilatura's 0.900, and 0.923 when reader comments are kept
 as Trafilatura keeps them.
 
 ### Reader mode: is the Markdown good to read?
 
 Scores against reference text only count words. webforai keeps **98%** of code blocks as code
 blocks; Readability + Turndown keeps 45%. Shown two conversions of the same page with the names
-hidden, on 105 held-out pages, two models both prefer webforai's Markdown to Readability +
-Turndown's on seven pages in ten (72% to 20%, and 71% to 22%). Against Defuddle neither has a
-clear preference (51% to 38%, and 51% to 41%). Converting is about three times faster than
-either.
+hidden, on 105 held-out pages, two models both preferred webforai 5.1's Markdown to Readability +
+Turndown's on seven pages in ten (72% to 20%, and 71% to 22%). Against Defuddle neither had a
+clear preference at 5.1; judged again with 5.2, Sonnet 5.5 prefers webforai on 55% of verdicts
+to 35% (net +20 [+3, +35]). Converting is about two and a half times faster than either.
 
 ### Agent mode: following links
 
@@ -167,7 +167,7 @@ Same accuracy, about half the tokens.
 
 | | Install | Use it for |
 | --- | --- | --- |
-| **Library** — [`webforai`](https://www.npmjs.com/package/webforai) | `npm i webforai` | HTML you already have, in your own code. Node.js (ESM and CommonJS), Cloudflare Workers and browsers; ~300 KB gzipped in a Worker. [Getting started →](https://webforai.dev/getting-started) |
+| **Library** — [`webforai`](https://www.npmjs.com/package/webforai) | `npm i webforai` | HTML you already have, in your own code. Node.js (ESM and CommonJS), Cloudflare Workers and browsers; about 375 KB gzipped in a Worker, 230 KB with `webforai/lite`. [Getting started →](https://webforai.dev/getting-started) |
 | **CLI** — [`webforai-cli`](https://www.npmjs.com/package/webforai-cli) | `npx webforai-cli <url>` | The shell, scripts and AI agents (it ships an Agent Skill). [CLI →](https://webforai.dev/cli) |
 | **Hosted API** — [webforai platform](https://platform.webforai.dev) | API key | JavaScript rendering, proxies, and crawling whole sites to Markdown and `llms.txt`. 1,000 free credits a month. [Platform docs →](https://webforai.dev/platform) |
 

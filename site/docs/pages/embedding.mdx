@@ -45,6 +45,7 @@ dependencies.
 | Import | Runs in | Your project adds |
 | --- | --- | --- |
 | `webforai` | Node.js, Workers, browsers | nothing |
+| `webforai/lite` | Node.js, Workers, browsers | nothing |
 | `webforai/platform` | anywhere with `fetch` | nothing |
 | `webforai/loaders/fetch` | anywhere with `fetch` | nothing |
 | `webforai/loaders/playwright` | Node.js | `playwright-core` |
@@ -53,30 +54,49 @@ dependencies.
 
 ## Runtimes
 
-`webforai`, `webforai/platform` and `webforai/loaders/fetch` use no Node.js built-ins,
-`process` or `Buffer`.
+`webforai`, `webforai/lite`, `webforai/platform` and `webforai/loaders/fetch` use no Node.js
+built-ins, `process` or `Buffer`.
 
 - **Node.js** — ESM (`import`) and CommonJS (`require`) builds, with TypeScript declarations
   for both, selected through the package's `exports`.
 - **Cloudflare Workers** — runs without the `nodejs_compat` flag. A Worker that converts pages
-  with `htmlToMarkdown` and `loaders/fetch` uploads about 1.4 MB (375 KB gzipped) with
-  Wrangler's defaults, 830 KB (300 KB gzipped) with `--minify`.
+  with `htmlToMarkdown` and `loaders/fetch` uploads about 1.4 MB (435 KB gzipped) with
+  Wrangler's defaults, 910 KB (375 KB gzipped) with `--minify`; importing `htmlToMarkdown` from
+  `webforai/lite` instead, 1.2 MB (285 KB gzipped) and 695 KB (230 KB gzipped).
 - **Browsers** — bundles with esbuild, Vite or any bundler that honours the `browser` export
   condition, with no Node polyfills. The browser build decodes HTML entities through the DOM,
   so run it in a real browser rather than a Node script.
 
 ## Bundle size
 
-Minified sizes of an esbuild browser bundle (esbuild 0.19, `--platform=browser --minify`):
+Minified sizes of an esbuild browser bundle (esbuild 0.19, `--platform=browser --minify`), for
+webforai 5.2:
 
 | What you import | Minified | gzip |
 | --- | ---: | ---: |
-| `htmlToMarkdown` from `webforai` | 784 KB | 285 KB |
+| `htmlToMarkdown` from `webforai` | 866 KB | 361 KB |
+| `htmlToMarkdown` from `webforai/lite` | 649 KB | 210 KB |
 | `createPlatformClient` from `webforai/platform` | 4 KB | 2 KB |
 | `loadHtml` from `webforai/loaders/fetch` | 1 KB | 1 KB |
 
-About 200 KB of the conversion bundle is the weights of the built-in learned extractor
-([kiwame](/how-it-works)); `parse5`, `mathml-to-latex` and its XML parser make up most of the rest.
+The difference between the first two rows is the sequence model of the built-in learned
+extractor ([kiwame](/how-it-works)); in both, `parse5`, `mathml-to-latex` and its XML parser and
+kiwame's tree models make up most of the rest. The role models of the `agent` and `comments`
+presets are bundled only when you import those presets. The default bundle grew in 5.2 (it was
+782 KB, 281 KB gzipped, in 5.1) because kiwame's sequence model is larger.
+
+`webforai/lite` exports the same `htmlToMarkdown`, `htmlToMarkdownWithMetadata` and
+`htmlToMdast`, with the site adapters and kiwame's tree models but without its sequence model. It
+is for projects with a strict size budget. Its F1 is 0.878 on WCXB's 511 held-out pages (the full
+library: 0.879) and 0.855 on WebMainBench (0.861), and it leaves more pages short
+([Benchmarks](/benchmarks#newer-pages-wcxb-and-webmainbench)).
+
+```ts
+import { htmlToMarkdown } from "webforai/lite";
+
+const markdown = htmlToMarkdown(html, { url });
+```
+
 `webforai/platform` and `webforai/loaders/fetch` do not pull in the converter, so a project that
 only calls the [hosted platform](/platform/client) stays small.
 

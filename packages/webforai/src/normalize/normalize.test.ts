@@ -330,3 +330,23 @@ describe("note, tip and warning boxes", () => {
 		expect(convert('<div class="alert alert-info"><p>We use cookies.</p></div>')).toBe("We use cookies.\n");
 	});
 });
+
+describe("wrapper language and decorative image guards", () => {
+	it("ignores page-level locale data-lang wrappers and still reads inner Sphinx highlight languages", () => {
+		const html =
+			'<div data-lang="en"><p>Intro text.</p><div class="highlight-python"><div class="highlight"><pre>x = 1</pre></div></div></div>';
+		const md = convert(html);
+		expect(md).toContain("```python\nx = 1\n```");
+		expect(md).not.toContain("```en");
+	});
+
+	it("keeps percentage-width images and converts emoji images to their alt text", () => {
+		const html =
+			'<p><img src="/photo.jpg" width="30%" alt=""><img src="/tiny-pct.jpg" width="2%" alt="Chart"></p>' +
+			'<p>Great release <img class="emoji" src="/emoji/party.png" alt="🎉" width="20"> thanks</p>';
+		const md = convert(html);
+		expect(md).toContain("![](/photo.jpg)");
+		expect(md).toContain("![Chart](/tiny-pct.jpg)");
+		expect(md).toContain("Great release 🎉 thanks");
+	});
+});

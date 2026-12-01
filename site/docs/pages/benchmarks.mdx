@@ -12,7 +12,7 @@ cached pages. The main-content comparison runs locally from the repository's
 evaluation harness, with no network access and no API keys at measure time; the preference
 comparison asks models to judge the outputs, and the link-following benchmark for agent mode
 renders live pages and asks models, as described in their sections. The
-corpus numbers below are from the run on 2026-11-10 at commit `5d76f8d`; the raw summary is
+corpus numbers below are from the run on 2026-12-01 at commit `30973ce`; the raw summary is
 [`evals/benchmarks/compare-summary.json`](https://github.com/inaridiy/webforai/blob/main/evals/benchmarks/compare-summary.json).
 
 **Read the limitations first.** The corpus is small (60 captures of 46 sites) and was assembled
@@ -20,7 +20,7 @@ while developing webforai. Its quality assertions were written against webforai'
 failures. The results are therefore likely to favour webforai, and they are not a general measure
 of extraction quality.
 
-<img src="/images/benchmark-light.svg" alt="On 511 held-out WCXB pages, F1: webforai 0.877, Trafilatura 0.860, Defuddle 0.855, Readability + Turndown 0.831. Pages that lose half their content on WebMainBench: webforai 5.1%, Trafilatura 10.2%, Defuddle 11.5%, Readability + Turndown 12.6%. Code blocks kept on 60 pages: webforai 98%, Trafilatura 41%, Defuddle 90%, Readability + Turndown 45%" style={{ width: "100%", height: "auto", margin: "1.5rem 0" }} />
+<img src="/images/benchmark-light.svg" alt="On 511 held-out WCXB pages, F1: webforai 0.879, Trafilatura 0.860, Defuddle 0.855, Readability + Turndown 0.831. Pages that lose half their content on WebMainBench: webforai 5.0%, Trafilatura 10.2%, Defuddle 11.5%, Readability + Turndown 12.6%. Code blocks kept on 60 pages: webforai 98%, Trafilatura 41%, Defuddle 90%, Readability + Turndown 45%" style={{ width: "100%", height: "auto", margin: "1.5rem 0" }} />
 
 The chart summarises three figures from the tables below: F1 on WCXB's held-out pages (its axis
 starts at 0.5), the share of WebMainBench pages that lose half their content, and code blocks kept
@@ -66,7 +66,23 @@ lines inside code as headings, and credited tables whose rows a Markdown parser 
 (Turndown's output for Sphinx tables). Every pipeline is measured with the new definitions; the
 Python-docs heading floor was corrected from 20 to its 19 real content headings.
 
-Revision note (2026-11-10, latest): every table was measured again at this release, with Defuddle
+Revision note (2026-12-01, latest): webforai 5.2 was measured again on every reference set:
+the default extractor's models were updated (more page-level signals from the HTML: structured
+data, link destinations, `<style>`-hidden elements, repeated text, image sizes) and more pages are
+handled by site adapters (Amazon products, MDN, Discourse, documentation frameworks, …). The
+held-out WCXB F1 is 0.879 (0.877 at 5.1.0), WebMainBench 0.861 (0.860) and WCEB 0.897 (0.896):
+each is level with 5.1.0 within its interval (paired, WCXB test +0.002 [−0.005, +0.009],
+WebMainBench +0.001 [−0.001, +0.003]); only WCXB's development split moved clearly (0.844 →
+0.852, +0.008 [+0.004, +0.012]). Pages with half the content missing: 4.5% of WCXB test (4.9%)
+and 5.0% of WebMainBench (5.1%). Converting the corpus takes about 1.25 times as long as 5.1.0
+(interleaved, 4.29 s against 3.43 s); `webforai/lite` takes as long as 5.1.0. The other pipelines were not re-run: their
+versions and the pages are unchanged, and webforai is paired with their saved per-page results.
+In the preference comparison only Sonnet 5.5 against Defuddle on WCXB test was judged again; the
+other three rows are from 5.1.0 and say so. A row for `webforai/lite`, the smaller entry point
+without kiwame's sequence model, is new. Prose that quotes per-dataset or per-page counts is from
+the 2026-11-10 run unless it says otherwise.
+
+Revision note (2026-11-10): every table was measured again at this release, with Defuddle
 0.19.6 (was 0.19.4; its scores did not move). webforai keeps more of the pages it used to lose
 — forum threads shipped in `<noscript>`, content React streams after the shell, listings — and
 writes cleaner Markdown (code lines, absolute links, no needless escapes, notes as quotes); WCEB
@@ -137,19 +153,24 @@ from the 2026-10-01 run. The other pipelines' versions and the captures are unch
 
 | Pipeline | Checks passed | Crashes | Empty | Nav leak | Boilerplate | Code fenced | Tables | Median output (chars) | Total time |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| webforai | 75/75 | 0 | 2 | 5 | 1 | 98.1% (736/750) | 39.1% (25/64) | 8,207 | 4.12 s |
-| Readability + Turndown | 64/75 | 0 | 2 | 8 | 3 | 45.2% (339/750) | 29.7% (19/64) | 9,139 | 13.02 s |
-| Defuddle | 73/75 | 0 | 3 | 8 | 2 | 89.7% (673/750) | 54.7% (35/64) | 7,874 | 13.87 s |
+| webforai | 75/75 | 0 | 2 | 4 | 0 | 98.3% (737/750) | 37.5% (24/64) | 8,485 | 4.37 s |
+| Readability + Turndown | 64/75 | 0 | 2 | 8 | 3 | 45.2% (339/750) | 29.7% (19/64) | 9,139 | 11.21 s |
+| Defuddle | 73/75 | 0 | 3 | 8 | 2 | 89.7% (673/750) | 54.7% (35/64) | 7,874 | 12.13 s |
 | Trafilatura | 64/75 | 0 | 2 | 0 | 2 | 40.5% (304/750) | 40.6% (26/64) | 5,630 | 2.94 s (Python) |
-| Turndown (full page) | 51/75 | 1 | 1 | 30 | 31 | 52.1% (391/750) | 31.3% (20/64) | 16,956 | 1.62 s |
-| node-html-markdown (full page) | 51/75 | 0 | 1 | 37 | 32 | 51.9% (389/750) | 57.8% (37/64) | 18,140 | 18.29 s |
+| Turndown (full page) | 51/75 | 1 | 1 | 30 | 31 | 52.1% (391/750) | 31.3% (20/64) | 16,956 | 1.41 s |
+| node-html-markdown (full page) | 51/75 | 0 | 1 | 37 | 32 | 51.9% (389/750) | 57.8% (37/64) | 18,140 | 15.34 s |
 | Firecrawl OSS | 53/75 | 1 | 0 | 15 | 22 | 51.2% (384/750) | 95.3% (61/64) | 11,975 | 16.55 s (service) |
 | Cloudflare toMarkdown | 62/75 | 0 | 1 | 13 | 22 | 52.9% (397/750) | 57.8% (37/64) | 10,611 | 50.80 s (service) |
 
 60 captures, 24.17 MiB of HTML. Nav leak, boilerplate and empty count captures out of 60. Times
-were measured with a load average of about 5 (recorded in the summary); interleaved with the
-previous release over the same captures, this release takes 0.96 times as long — no change
-within the noise. Trafilatura's is the sum of
+were measured with a load average of about 1 (recorded in the summary); the other in-process
+pipelines' outputs are unchanged from the 2026-11-10 run and their times are lower because that
+run had a load average of about 5. webforai is slower than 5.1.0: interleaved with it over the
+same captures, it takes 1.25 times as long (4.29 s against 3.43 s; `webforai/lite` 3.39 s), from
+the page-level signals and the larger sequence model. Against 5.1.0 webforai changed 40 of the 60 outputs: one more
+code block kept (Prisma), navigation no longer leaks on NHK, no page-chrome phrase is left, and
+the new Amazon adapter keeps two of the product page's three tables (5.1.0 kept all three).
+Trafilatura's is the sum of
 each page's median over 5 timed `extract` calls in Python, run alone, one page at a time; pipelines are interleaved
 per capture, so compare them as ratios. Firecrawl's figure is unchanged from the 2026-10-01 run,
 because its outputs are read from the cache that run produced. Cloudflare toMarkdown's is the sum
@@ -158,16 +179,16 @@ Cloudflare; like Firecrawl's, it is a service latency.
 
 ### What the numbers show
 
-- **Where webforai is behind.** Full-page Turndown is about 2.5× faster, because it does no
+- **Where webforai is behind.** Full-page Turndown is about 3× faster, because it does no
   extraction, and Trafilatura, timed in Python in a separate run, is faster too. Firecrawl and node-html-markdown keep the most tables: they remove little or nothing,
   so Wikipedia's navboxes and sidebars (navigation tables built from `<th>` cells; 30 on the Japanese
   capture) count as kept. Most of the tables webforai drops are those, plus a PostgreSQL navigation
-  header, GitHub's repository file list and a two-row table on the Amazon product page; it keeps
+  header, GitHub's repository file list and two small tables on the Amazon product page; it keeps
   the infoboxes and article tables. One table is laid out as blocks on purpose: Wikipedia's
   Markdown-versus-HTML comparison, whose cells are multi-line code samples, becomes labelled code
-  blocks. webforai leaks navigation on 5 captures, all news, index or gated pages (the BBC and The
-  Verge front pages, NHK, ICS MEDIA).
-- **Defuddle.** It keeps more tables than webforai (35 against 25), but mostly the same Wikipedia
+  blocks. webforai leaks navigation on 4 captures, all news, index or gated pages (the BBC and The
+  Verge front pages, ICS MEDIA).
+- **Defuddle.** It keeps more tables than webforai (35 against 24), but mostly the same Wikipedia
   navboxes: 14 of the 33 on the Japanese capture, against webforai's 3, where only 2 are article
   tables. Its two failed checks are link-only-line ratios on GIGAZINE and Japanese Wikipedia, and
   navigation leaks on 8 captures — the Medium capture (a 404 page) comes out whole, inline SVG
@@ -228,8 +249,8 @@ trained on WCEB.
 
 | Pipeline | WCEB F1 (mean over pages / over the 8 datasets) | Precision / recall (pages) |
 | --- | ---: | ---: |
-| webforai | 0.896 / 0.912 | 0.923 / 0.912 |
-| webforai, `comments` preset (reader comments kept) | 0.924 / 0.920 | 0.913 / 0.959 |
+| webforai | 0.897 / 0.911 | 0.922 / 0.915 |
+| webforai, `comments` preset (reader comments kept) | 0.923 / 0.917 | 0.908 / 0.963 |
 | webforai with the heuristic extractor (`takumiExtractor`) | 0.874 / 0.892 | 0.911 / 0.890 |
 | Readability + Turndown | 0.880 / 0.901 | 0.917 / 0.892 |
 | Defuddle | 0.820 / 0.850 | 0.868 / 0.856 |
@@ -237,6 +258,11 @@ trained on WCEB.
 | Firecrawl OSS | 0.743 / 0.760 | 0.668 / 0.939 |
 | Cloudflare toMarkdown | 0.713 / 0.702 | 0.604 / 0.985 |
 | Turndown (full page) | 0.676 / 0.671 | 0.563 / 0.972 |
+
+The analysis in the next three paragraphs is from the 2026-11-10 run (webforai 5.1.0); at 5.2
+webforai's WCEB means moved by under 0.004. Against Trafilatura the default is still level over
+pages (−0.004 [−0.009, +0.001]) and ahead over datasets (+0.008 [+0.002, +0.014]), and the
+`comments` preset is ahead on both (+0.023 [+0.019, +0.027] and +0.014 [+0.009, +0.019]).
 
 Readability + Turndown is ahead on three of the eight WCEB datasets — its own test set (F1 0.98
 against webforai's 0.95), Scrapinghub and L3S-GN1 — and webforai on the other five. Of the
@@ -283,21 +309,30 @@ run on these sets.
 
 | Pipeline | WCXB test F1 (511 pages) | WebMainBench F1 (7,809 pages) |
 | --- | ---: | ---: |
-| webforai | 0.877 | 0.860 |
-| webforai, `comments` preset | 0.870 | 0.863 |
+| webforai | 0.879 | 0.861 |
+| webforai, `comments` preset | 0.872 | 0.864 |
+| webforai, `webforai/lite` | 0.878 | 0.855 |
 | Trafilatura | 0.860 | 0.814 |
 | Defuddle | 0.855 | 0.778 |
 | Readability + Turndown | 0.831 | 0.810 |
 | Turndown (full page) | 0.710 | 0.643 |
 
 On the held-out WCXB pages webforai is ahead of each of the others (paired bootstrap, webforai
-minus the other): Defuddle +0.022 [+0.007, +0.038], Trafilatura +0.018 [+0.001, +0.035],
-Readability + Turndown +0.046 [+0.026, +0.067]. By page type it is level with Defuddle on
-articles (0.948 against 0.942), documentation (0.946 against 0.947), forums (0.796 against 0.798)
-and products (0.784 against 0.773), and ahead on collections (0.735 against 0.654), listings (0.724
-against 0.644) and service pages (0.821 against 0.762); Trafilatura is ahead of it on listings
-(0.746). On WebMainBench the differences are larger: Defuddle +0.082 [+0.076, +0.088], Trafilatura
-+0.045 [+0.041, +0.050], Readability + Turndown +0.050 [+0.045, +0.055].
+minus the other): Defuddle +0.024 [+0.009, +0.040], Trafilatura +0.020 [+0.003, +0.037],
+Readability + Turndown +0.048 [+0.029, +0.068]. By page type it is level with Defuddle on
+articles (0.949 against 0.942), forums (0.804 against 0.798) and products (0.787 against 0.773),
+behind it on documentation (0.919 against 0.947), and ahead on collections (0.745
+against 0.654), listings (0.742 against 0.644) and service pages (0.826 against 0.762);
+Trafilatura is level with it on listings (0.746). Documentation is the one type that fell from
+5.1.0 (0.946; paired −0.027 [−0.064, +0.001]), most of it on four pages; `webforai/lite`, without
+the sequence model, scores 0.944 there, and on WCXB's development split documentation pages did
+not fall (+0.006 [−0.006, +0.019]). On WebMainBench the differences are larger:
+Defuddle +0.083 [+0.077, +0.088], Trafilatura +0.046 [+0.041, +0.051], Readability + Turndown
++0.051 [+0.046, +0.056].
+
+`webforai/lite` scores like the full library on the held-out WCXB pages (0.878; paired with the
+full library −0.002 [−0.010, +0.007]) and a little lower on WebMainBench (0.855; −0.006 [−0.008,
+−0.004]), and keeps more pages short: recall under 0.8 on 12.5% of WCXB test pages against 9.6%.
 
 ## Pages lost
 
@@ -308,14 +343,16 @@ is under 0.5** — half of the reference text is missing.
 
 | Pipeline | WCXB test: F1 < 0.2 | recall < 0.5 | WebMainBench: F1 < 0.2 | recall < 0.5 |
 | --- | ---: | ---: | ---: | ---: |
-| webforai | 2.3% | 4.9% | 2.8% | 5.1% |
+| webforai | 2.0% | 4.5% | 2.7% | 5.0% |
+| webforai 5.1.0 | 2.3% | 4.9% | 2.8% | 5.1% |
+| `webforai/lite` | 2.2% | 4.7% | 2.8% | 5.3% |
 | Trafilatura | 3.5% | 8.0% | 5.4% | 10.2% |
 | Defuddle | 3.9% | 7.8% | 9.5% | 11.5% |
 | Readability + Turndown | 5.5% | 12.7% | 6.4% | 12.6% |
 | Turndown (full page) | 4.7% | 1.6% | 10.3% | 2.5% |
 
 - **The other extractors lose half of a page about twice as often.** On WebMainBench one page in
-  eight to ten against one in twenty; on the held-out WCXB pages 8–13% against 4.9%. Their mean
+  eight to ten against one in twenty; on the held-out WCXB pages 8–13% against 4.5%. Their mean
   F1 is only 0.02–0.08 lower: the difference is concentrated in these pages.
 - **Converting the whole page is the safe choice for recall and nothing else.** Full-page
   Turndown rarely misses text — its misses are mostly the pages it throws on (166 of 7,809 on
@@ -324,9 +361,9 @@ is under 0.5** — half of the reference text is missing.
 - **On WCEB the counts follow reader comments.** F1 < 0.2: webforai 1.5%, Trafilatura 1.9%,
   Readability + Turndown 2.8%, Defuddle 7.5%. Recall < 0.5: Trafilatura 3.3%, webforai 6.4%,
   Readability + Turndown 8.2%, Defuddle 12.0% — and 1.7% for webforai with the `comments`
-  preset, since the missing half is usually the comment thread.
+  preset, since the missing half is usually the comment thread (1.6% at 5.2).
 
-The pages webforai itself used to lose were of a few kinds, fixed at this release: forum threads
+The pages webforai itself used to lose were of a few kinds, fixed at 5.1.0: forum threads
 that Discourse and Flarum ship only inside `<noscript>`, content a React server streams after the
 page's shell (Next.js, GitBook), and listings whose items the models scored just under the
 threshold. On WCXB's development split the share of forum pages under F1 0.2 fell from 23.9% to
@@ -350,25 +387,29 @@ pages), on which no change to webforai was chosen.
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Readability + Turndown | Sonnet 5.5 | 72% | 20% | 9% | +52 [+38, +66] | 71.0 vs 50.9 |
 | Readability + Turndown | gpt-6.1-sol | 71% | 22% | 6% | +49 [+33, +64] | 82.1 vs 64.8 |
-| Defuddle | Sonnet 5.5 | 51% | 38% | 12% | +13 [−4, +29] | 65.5 vs 63.4 |
+| Defuddle | Sonnet 5.5 | 55% | 35% | 10% | +20 [+3, +35] | 67.2 vs 62.4 |
 | Defuddle | gpt-6.1-sol | 51% | 41% | 8% | +10 [−8, +28] | 78.3 vs 77.3 |
 
-Net preference is wins minus losses in points, with an interval bootstrapped over pages.
+Net preference is wins minus losses in points, with an interval bootstrapped over pages. The
+Sonnet 5.5 row against Defuddle was judged again for webforai 5.2 (2026-12-01; at 5.1.0 it was
+51% / 38% / 12%, +13 [−4, +29], 65.5 vs 63.4). The other three rows are webforai 5.1.0's outputs
+(2026-11-10) and were not judged again.
 
 - **Against Readability + Turndown both judges prefer webforai's output on seven pages in ten.**
   The margin is widest on documentation and forums (87% against 13% for Sonnet) and narrowest on
   collections (53% against 43%).
-- **Against Defuddle there is no clear preference.** webforai is chosen more often by both
-  judges (51% against 38% and 41%), but the intervals include zero and the mean scores are a
-  point or two apart. Defuddle's Markdown is good. In the 36 verdicts Sonnet gave
-  to Defuddle, the defects it named in webforai's output were mostly missing content (29 — a
-  section of a product page, the last paragraph, a price) and noise that was kept (22 — store
-  boilerplate, a related-articles block, image lists).
-- **On the corpus the same comparison flatters webforai**, because its pages are the ones
+- **Against Defuddle the preference is narrow.** With webforai 5.2, Sonnet prefers webforai's
+  output on 55% of verdicts against 35% (net +20 [+3, +35], mean score 67.2 against 62.4). At
+  5.1.0 neither judge had a clear preference (51% against 38% and 41%, intervals including zero),
+  and gpt-6.1-sol was not run again, so this rests on one judge. Defuddle's Markdown is good. In
+  the 36 verdicts Sonnet gave to Defuddle at 5.1.0, the defects it named in webforai's output were
+  mostly missing content (29 — a section of a product page, the last paragraph, a price) and noise
+  that was kept (22 — store boilerplate, a related-articles block, image lists).
+- **On the corpus the same comparison flatters webforai** (5.1.0), because its pages are the ones
   webforai is developed on: Sonnet prefers webforai on 90% of the 46 sites against Readability +
   Turndown (7% the other way) and on 67% against Defuddle (25%). These are not held-out numbers.
 
-The summary is committed as
+The summary, with the release each row was measured at, is committed as
 [`evals/benchmarks/preference/results.json`](https://github.com/inaridiy/webforai/blob/main/evals/benchmarks/preference/results.json).
 
 ## Following links (agent mode)

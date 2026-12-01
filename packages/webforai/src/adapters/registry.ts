@@ -107,13 +107,30 @@ export const defineSelectorAdapter = (spec: SelectorAdapterSpec): SiteAdapter =>
 	},
 });
 
+/** Drops elements that are descendants of another matched element, preventing duplicate output. */
+const dropNested = (elements: Element[]): Element[] => {
+	if (elements.length <= 1) {
+		return elements;
+	}
+	const matched = new Set<Element>(elements);
+	const nested = new Set<Element>();
+	for (const element of elements) {
+		walk(element, (node) => {
+			if (node !== element && isElement(node) && matched.has(node)) {
+				nested.add(node);
+			}
+		});
+	}
+	return nested.size === 0 ? elements : elements.filter((element) => !nested.has(element));
+};
+
 /**
  * Applies one content selector, returning the cleaned result if it holds enough text.
  *
  * Returns `undefined` so the caller can move on to the next candidate selector.
  */
 const tryContentSelector = (selector: string, spec: SelectorAdapterSpec, context: AdapterContext): Hast | undefined => {
-	const found = selectAll(selector, context.hast);
+	const found = dropNested(selectAll(selector, context.hast));
 	if (found.length === 0) {
 		return undefined;
 	}

@@ -1,5 +1,6 @@
 {
-	"generated": "2026-11-10",
+	"$comment": "Each entry is the summary of one judge, opponent and set at the release named in measured. At 5.2.0 only Sonnet 5.5 against Defuddle on wcxb-test was re-judged; the other entries are from 5.1.0.",
+	"generated": "2026-12-01",
 	"rubric": "You are evaluating two Markdown conversions (A and B) of the same web page. The Markdown will be given to a reader — a person, or an LLM that must answer questions about the page or summarize it. Decide which conversion serves that reader better.\n\nJudge, in this order of importance:\n1. Main content: is the page's primary content complete and faithful? Missing paragraphs, dropped or broken code blocks, tables flattened into unreadable text, garbled formulas or lost list structure are serious defects.\n2. Noise: navigation menus, link farms, cookie or consent text, ads, \"related articles\", footers and other boilerplate that is not the page's content make the reader's job harder.\n3. Structure: headings, lists, code fences and tables that make the content easy to navigate.\nDo not prefer a conversion merely because it is longer or shorter. Long inputs were cut identically on both sides (a marker shows where); do not penalise the cut itself.",
 	"sample": {
 		"headChars": 12000,
@@ -32,7 +33,8 @@
 					"scoreWebforai": 81.4,
 					"scoreOpponent": 54.6
 				}
-			}
+			},
+			"measured": "2026-11-10 (webforai 5.1.0)"
 		},
 		{
 			"judge": "Sonnet 5.5",
@@ -125,7 +127,8 @@
 					"scoreWebforai": 66.2,
 					"scoreOpponent": 62.3
 				}
-			}
+			},
+			"measured": "2026-11-10 (webforai 5.1.0)"
 		},
 		{
 			"judge": "Sonnet 5.5",
@@ -152,21 +155,23 @@
 					"scoreWebforai": 76.6,
 					"scoreOpponent": 65.1
 				}
-			}
+			},
+			"measured": "2026-11-10 (webforai 5.1.0)"
 		},
 		{
 			"judge": "Sonnet 5.5",
 			"opponent": "defuddle",
 			"set": "wcxb-test",
+			"measured": "2026-12-01 (webforai 5.2.0)",
 			"verdicts": 210,
 			"pages": 105,
-			"win": 0.505,
-			"loss": 0.376,
-			"tie": 0.119,
-			"net": 0.129,
-			"netInterval": [-0.038, 0.286],
-			"scoreWebforai": 65.5,
-			"scoreOpponent": 63.4,
+			"win": 0.552,
+			"loss": 0.352,
+			"tie": 0.095,
+			"net": 0.2,
+			"netInterval": [0.033, 0.352],
+			"scoreWebforai": 67.2,
+			"scoreOpponent": 62.4,
 			"byGroup": {
 				"article": {
 					"verdicts": 30,
@@ -176,74 +181,74 @@
 					"tie": 0.067,
 					"net": 0.133,
 					"netInterval": [-0.267, 0.533],
-					"scoreWebforai": 77,
-					"scoreOpponent": 73.5
+					"scoreWebforai": 76.9,
+					"scoreOpponent": 73.9
 				},
 				"collection": {
 					"verdicts": 30,
 					"pages": 15,
-					"win": 0.4,
-					"loss": 0.467,
-					"tie": 0.133,
-					"net": -0.067,
-					"netInterval": [-0.467, 0.4],
-					"scoreWebforai": 58.2,
-					"scoreOpponent": 61
+					"win": 0.567,
+					"loss": 0.267,
+					"tie": 0.167,
+					"net": 0.3,
+					"netInterval": [-0.067, 0.667],
+					"scoreWebforai": 60.8,
+					"scoreOpponent": 52.7
 				},
 				"documentation": {
 					"verdicts": 30,
 					"pages": 15,
-					"win": 0.6,
-					"loss": 0.3,
-					"tie": 0.1,
-					"net": 0.3,
-					"netInterval": [-0.133, 0.733],
-					"scoreWebforai": 69.7,
-					"scoreOpponent": 71.3
+					"win": 0.667,
+					"loss": 0.267,
+					"tie": 0.067,
+					"net": 0.4,
+					"netInterval": [0, 0.733],
+					"scoreWebforai": 69,
+					"scoreOpponent": 70.9
 				},
 				"forum": {
 					"verdicts": 30,
 					"pages": 15,
-					"win": 0.467,
-					"loss": 0.467,
+					"win": 0.567,
+					"loss": 0.367,
 					"tie": 0.067,
-					"net": 0,
-					"netInterval": [-0.467, 0.467],
-					"scoreWebforai": 63.4,
-					"scoreOpponent": 64.6
+					"net": 0.2,
+					"netInterval": [-0.267, 0.667],
+					"scoreWebforai": 68.7,
+					"scoreOpponent": 63.1
 				},
 				"listing": {
 					"verdicts": 30,
 					"pages": 15,
-					"win": 0.533,
-					"loss": 0.4,
+					"win": 0.5,
+					"loss": 0.433,
 					"tie": 0.067,
-					"net": 0.133,
-					"netInterval": [-0.333, 0.533],
-					"scoreWebforai": 59.2,
-					"scoreOpponent": 52.8
+					"net": 0.067,
+					"netInterval": [-0.4, 0.533],
+					"scoreWebforai": 61.9,
+					"scoreOpponent": 56.7
 				},
 				"product": {
 					"verdicts": 30,
 					"pages": 15,
-					"win": 0.667,
-					"loss": 0.2,
-					"tie": 0.133,
-					"net": 0.467,
-					"netInterval": [0.067, 0.8],
-					"scoreWebforai": 67.4,
-					"scoreOpponent": 57.8
+					"win": 0.6,
+					"loss": 0.333,
+					"tie": 0.067,
+					"net": 0.267,
+					"netInterval": [-0.2, 0.667],
+					"scoreWebforai": 67.8,
+					"scoreOpponent": 59.1
 				},
 				"service": {
 					"verdicts": 30,
 					"pages": 15,
-					"win": 0.333,
+					"win": 0.433,
 					"loss": 0.4,
-					"tie": 0.267,
-					"net": -0.067,
-					"netInterval": [-0.467, 0.3],
-					"scoreWebforai": 63.7,
-					"scoreOpponent": 62.6
+					"tie": 0.167,
+					"net": 0.033,
+					"netInterval": [-0.333, 0.433],
+					"scoreWebforai": 65,
+					"scoreOpponent": 60.5
 				}
 			}
 		},
@@ -338,7 +343,8 @@
 					"scoreWebforai": 77.4,
 					"scoreOpponent": 75
 				}
-			}
+			},
+			"measured": "2026-11-10 (webforai 5.1.0)"
 		},
 		{
 			"judge": "gpt-6.1-sol (low)",
@@ -431,7 +437,8 @@
 					"scoreWebforai": 77.9,
 					"scoreOpponent": 75.2
 				}
-			}
+			},
+			"measured": "2026-11-10 (webforai 5.1.0)"
 		}
 	]
 }

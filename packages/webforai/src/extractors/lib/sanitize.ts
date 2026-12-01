@@ -880,6 +880,9 @@ const collectButtons = (element: Element, into: Element[]): void => {
 	}
 };
 
+/** Blogger sidebar widgets (tag clouds, archives, popular-post rails) that never hold article body. */
+const BLOGGER_SIDEBAR_WIDGETS = new Set(["Label", "BlogArchive", "PopularPosts"]);
+
 const isMidArticleWidget = (element: Element, collector: MetricsCollector): boolean => {
 	if (element.tagName === "form" || element.tagName === "fieldset") {
 		return true;
@@ -888,6 +891,11 @@ const isMidArticleWidget = (element: Element, collector: MetricsCollector): bool
 	// A button renders as its label text, and the label is always an instruction to a browser —
 	// "Copy", "Yes", "Show more". No article stores content in one.
 	if (element.tagName === "button") {
+		return true;
+	}
+
+	const classes = classList(element);
+	if (classes.includes("widget") && classes.some((name) => BLOGGER_SIDEBAR_WIDGETS.has(name))) {
 		return true;
 	}
 

@@ -107,21 +107,22 @@ Paste any URL and see the Markdown webforai produces — converted live by the h
 #
 # Benchmarks
 
-<img src="/images/benchmark-light.svg" alt="On 511 held-out WCXB pages, F1: webforai 0.877, Trafilatura 0.860, Defuddle 0.855, Readability + Turndown 0.831. Pages that lose half their content on WebMainBench: webforai 5.1%, Trafilatura 10.2%, Defuddle 11.5%, Readability + Turndown 12.6%. Code blocks kept on 60 pages: webforai 98%, Trafilatura 41%, Defuddle 90%, Readability + Turndown 45%" style={{ width: "100%", height: "auto", margin: "1.5rem 0" }} />
+<img src="/images/benchmark-light.svg" alt="On 511 held-out WCXB pages, F1: webforai 0.879, Trafilatura 0.860, Defuddle 0.855, Readability + Turndown 0.831. Pages that lose half their content on WebMainBench: webforai 5.0%, Trafilatura 10.2%, Defuddle 11.5%, Readability + Turndown 12.6%. Code blocks kept on 60 pages: webforai 98%, Trafilatura 41%, Defuddle 90%, Readability + Turndown 45%" style={{ width: "100%", height: "auto", margin: "1.5rem 0" }} />
 
 **Reader mode: is the page kept?** Every extractor returns most pages well; they differ in how
 many they get wrong. On [WebMainBench](https://arxiv.org/abs/2511.23119) (7,809 annotated pages)
-webforai loses half of the content on **5.1%** of pages; Trafilatura, Defuddle and Readability +
+webforai loses half of the content on **5.0%** of pages; Trafilatura, Defuddle and Readability +
 Turndown on 10–13%. On the 511 held-out pages of [WCXB](https://arxiv.org/abs/2605.21097) its F1
-is **0.877** against 0.860, 0.855 and 0.831. On
+is **0.879** against 0.860, 0.855 and 0.831. On
 [WCEB](https://github.com/chatnoir-eu/web-content-extraction-benchmark), 3,985 older news pages,
-it scores 0.896, level with Trafilatura's 0.900, and 0.924 when reader comments are kept.
+it scores 0.897, level with Trafilatura's 0.900, and 0.923 when reader comments are kept.
 
 **Reader mode: is the Markdown good to read?** webforai keeps **98%** of code blocks as code
 blocks; Readability + Turndown keeps 45%. Shown two conversions of the same page with the names
-hidden, on 105 held-out pages, two models both prefer webforai's Markdown to Readability +
-Turndown's on seven pages in ten (72% to 20%, and 71% to 22%). Against Defuddle neither has a
-clear preference (51% to 38%, and 51% to 41%). Converting is about three times faster than either.
+hidden, on 105 held-out pages, two models both preferred webforai 5.1's Markdown to Readability +
+Turndown's on seven pages in ten (72% to 20%, and 71% to 22%). Against Defuddle neither had a
+clear preference at 5.1; judged again with 5.2, Sonnet 5.5 prefers webforai on 55% of verdicts
+to 35% (net +20 [+3, +35]). Converting is about two and a half times faster than either.
 
 **Agent mode: following links.** On 290 tasks that ask a model to follow a related or next article,
 Haiku 5.5 and Sonnet 5.5 pick the right link from agent mode's output 93.8% and 94.1% of the time,
@@ -165,15 +166,16 @@ const markdown = htmlToMarkdown(html, { url }); // [!code hl]
 
 - **Main content, found by a small model** — site adapters first, then kiwame, a learned block
   classifier in plain TypeScript (no LLM calls, no WASM, no network calls). [How it works](/how-it-works)
-- **Site adapters** — GitHub, Stack Overflow, npm, Wikipedia, Reddit, YouTube, Hacker News,
-  Zenn, Qiita, WordPress, documentation generators and more, with generic extraction as the
-  fallback.
+- **Site adapters** — GitHub, Stack Overflow, npm, MDN, Wikipedia, Reddit, YouTube, Hacker News,
+  Amazon product pages, Discourse, Zenn, Qiita, WordPress, documentation generators and more,
+  with generic extraction as the fallback.
 - **Markup that survives** — code blocks with their language, GFM tables, KaTeX/MathJax as LaTeX,
   lazy-loaded images, definition lists.
 - **Built for agents** — `agentExtractor` appends the page's other links grouped by role; the
   [CLI](/cli) (`npx webforai-cli <url>`) prints Markdown or JSON and ships an Agent Skill.
-- **Easy to embed** — ~300 KB gzipped in a Worker, no Node.js built-ins; runs in
-  Node.js, Cloudflare Workers and browsers. [Embedding in your project](/embedding)
+- **Easy to embed** — about 375 KB gzipped in a Worker (230 KB with `webforai/lite`), no
+  Node.js built-ins; runs in Node.js, Cloudflare Workers and browsers.
+  [Embedding in your project](/embedding)
 
 </section>
 

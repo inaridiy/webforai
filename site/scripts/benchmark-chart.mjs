@@ -10,11 +10,11 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../
 const summary = JSON.parse(fs.readFileSync(path.join(repoRoot, "evals/benchmarks/compare-summary.json"), "utf8"));
 const outDir = path.join(repoRoot, "site/docs/public/images");
 
-// From `gold:eval`, 2026-11-10 (the same figures are in site/docs/pages/benchmarks.mdx; neither
-// is part of compare-summary.json):
+// From `gold:eval` (webforai 2026-12-01 at 5.2, the others 2026-11-10; the same figures are in
+// site/docs/pages/benchmarks.mdx; neither is part of compare-summary.json):
 // mean page F1 on WCXB's held-out test split, 511 pages in seven page types;
 const WCXB_TEST_F1 = {
-	webforai: 0.877,
+	webforai: 0.879,
 	trafilatura: 0.86,
 	defuddle: 0.855,
 	"readability-turndown": 0.831,
@@ -22,7 +22,7 @@ const WCXB_TEST_F1 = {
 // and the share of WebMainBench's 7,809 pages on which half of the reference text is missing
 // (recall under 0.5, `gold:eval --lost`).
 const LOST_HALF = {
-	webforai: 0.051,
+	webforai: 0.05,
 	trafilatura: 0.102,
 	defuddle: 0.115,
 	"readability-turndown": 0.126,

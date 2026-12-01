@@ -54,6 +54,11 @@
 			"import": "./dist/index.js",
 			"require": "./dist/cjs/index.js"
 		},
+		"./lite": {
+			"types": "./dist/types/lite.d.ts",
+			"import": "./dist/lite.js",
+			"require": "./dist/cjs/lite.js"
+		},
 		"./types": {
 			"types": "./dist/types/index.d.ts",
 			"import": "./dist/index.js",
@@ -94,6 +99,9 @@
 		"*": {
 			"types": [
 				"./dist/types/index.d.ts"
+			],
+			"lite": [
+				"./dist/types/lite.d.ts"
 			],
 			"loaders/playwright": [
 				"./dist/types/loaders/playwright.d.ts"

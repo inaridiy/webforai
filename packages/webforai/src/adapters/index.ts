@@ -2,7 +2,8 @@ import type { Nodes as Hast } from "hast";
 
 import { stripNonContent } from "../extractors/lib/sanitize";
 import { MetricsCollector, cloneHast } from "../utils/hast-fast";
-import { buildPageSignature, resolveAdapterByFingerprint, resolveAdapterByHost } from "./registry";
+import { buildPageSignature } from "./registry";
+import { amazonAdapter } from "./sites/amazon";
 import { DECLARATIVE_ADAPTERS } from "./sites/declarative";
 import { hackernewsAdapter } from "./sites/hackernews";
 import { youtubeAdapter } from "./sites/youtube";
@@ -14,7 +15,12 @@ import type { AdapterContext, SiteAdapter } from "./types";
  * Host-specific adapters come first so that a site with its own entry is not claimed by a
  * generic documentation-framework fingerprint that would also match it.
  */
-export const BUILTIN_ADAPTERS: SiteAdapter[] = [youtubeAdapter, hackernewsAdapter, ...DECLARATIVE_ADAPTERS];
+export const BUILTIN_ADAPTERS: SiteAdapter[] = [
+	youtubeAdapter,
+	hackernewsAdapter,
+	amazonAdapter,
+	...DECLARATIVE_ADAPTERS,
+];
 
 export const adapterById = (id: string): SiteAdapter | undefined =>
 	BUILTIN_ADAPTERS.find((adapter) => adapter.id === id);
@@ -22,53 +28,73 @@ export const adapterById = (id: string): SiteAdapter | undefined =>
 /** Text an adapter must produce before its result is preferred over generic extraction. */
 const MIN_ADAPTER_TEXT = 40;
 
-/**
- * Runs the first adapter that claims the page.
- *
- * Returns `undefined` when no adapter applies, or when the one that did produced too little to
- * be trusted — in both cases the caller should fall back to generic extraction. An adapter
- * silently returning a near-empty tree is the main way site-specific code goes wrong as sites
- * are redesigned, so the result is always size-checked rather than taken on faith.
- */
-export const runAdapters = (context: AdapterContext, adapters: SiteAdapter[] = BUILTIN_ADAPTERS): Hast | undefined => {
-	// Host matching is a string test, so try it before paying for a document traversal. Only when
-	// no host matched is the signature built and the platform fingerprints consulted.
-	let matched = resolveAdapterByHost(context, adapters);
-	let withSignature = context;
-
-	if (!matched) {
-		withSignature = { ...context, signature: context.signature ?? buildPageSignature(context.hast) };
-		matched = resolveAdapterByFingerprint(withSignature, adapters);
-	}
-
-	const adapter = matched;
-	if (!adapter) {
-		return undefined;
-	}
-
-	// Adapters prune their selected container in place. Cloning happens only once an adapter has
-	// actually claimed the page, so pages that fall through to generic extraction pay nothing.
-	const target: AdapterContext = withSignature.owned
-		? withSignature
-		: { ...withSignature, hast: cloneHast(withSignature.hast), owned: true };
-
+const tryAdapter = (adapter: SiteAdapter, context: AdapterContext): Hast | undefined => {
+	// Always clone per candidate when multiple adapters may match so a declining adapter never
+	// mutates the tree seen by a subsequent adapter or generic extraction.
+	const target: AdapterContext = { ...context, hast: cloneHast(context.hast), owned: true };
 	let extracted: Hast | undefined;
 	try {
 		extracted = adapter.extract(target);
 	} catch {
 		return undefined;
 	}
-
 	if (!extracted) {
 		return undefined;
 	}
-
-	// Adapters select a container; they do not sanitise it. Without this, comments, metadata
-	// elements and invisible nodes reach the output — MediaWiki's parser-cache comment block was
-	// showing up verbatim at the end of every Wikipedia conversion.
 	stripNonContent(extracted);
-
 	return new MetricsCollector().textLength(extracted) >= MIN_ADAPTER_TEXT ? extracted : undefined;
+};
+
+/**
+ * Runs matching adapters in priority order (host matches first, then platform fingerprints),
+ * falling through to the next candidate if an earlier adapter declines or produces too little text.
+ */
+export const runAdapters = (context: AdapterContext, adapters: SiteAdapter[] = BUILTIN_ADAPTERS): Hast | undefined => {
+	const tried = new Set<SiteAdapter>();
+
+	// 1. Host-matched adapters first (cheap string check).
+	for (const adapter of adapters) {
+		let matched = false;
+		try {
+			matched = adapter.matches(context);
+		} catch {
+			matched = false;
+		}
+		if (!matched) {
+			continue;
+		}
+		tried.add(adapter);
+		const result = tryAdapter(adapter, context);
+		if (result) {
+			return result;
+		}
+	}
+
+	// 2. Fingerprint-matched adapters (built once lazily).
+	const withSignature: AdapterContext = {
+		...context,
+		signature: context.signature ?? buildPageSignature(context.hast),
+	};
+	for (const adapter of adapters) {
+		if (tried.has(adapter)) {
+			continue;
+		}
+		let matched = false;
+		try {
+			matched = adapter.matchesFingerprint?.(withSignature) ?? false;
+		} catch {
+			matched = false;
+		}
+		if (!matched) {
+			continue;
+		}
+		const result = tryAdapter(adapter, withSignature);
+		if (result) {
+			return result;
+		}
+	}
+
+	return undefined;
 };
 
 // biome-ignore lint/performance/noBarrelFile: module index
@@ -79,6 +105,7 @@ export {
 	resolveAdapter,
 	selectFirst,
 } from "./registry";
+export { amazonAdapter } from "./sites/amazon";
 export { DECLARATIVE_ADAPTERS } from "./sites/declarative";
 export { hackernewsAdapter } from "./sites/hackernews";
 export { youtubeAdapter, youtubeCaptionTracks, type CaptionTrack } from "./sites/youtube";

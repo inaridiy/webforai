@@ -195,6 +195,182 @@ export const dropRepeatedImages = (tree: Hast): void => {
 	}
 };
 
+/** Inline style dimension matchers (`width: 16px`, `height: 16px`). */
+const STYLE_WIDTH = /(?:^|;)\s*width\s*:\s*(\d+(?:\.\d+)?)px\b/i;
+const STYLE_HEIGHT = /(?:^|;)\s*height\s*:\s*(\d+(?:\.\d+)?)px\b/i;
+
+/** Width hints embedded in CDN image URLs (`?w=32`, `&width=24`, `/w:16/`, `/w_24/`). */
+const URL_WIDTH_HINT = /(?:[?&](?:w|width)=|\/(?:w|width)[_:=])(\d+)\b/i;
+
+/** Tracking pixels and 1×1 beacons that carry no visual content. */
+const TRACKING_PIXEL_URL =
+	/scorecardresearch\.com\/p\b|pixel\.wp\.com|doubleclick\.net|facebook\.com\/tr\b|google-analytics\.com|googletagmanager\.com|(?:^|\/)(?:clear|spacer|blank|pixel|1x1|transparent)\.(?:gif|png)(?:[?#]|$)/i;
+
+/** Class or URL patterns for small UI icons, avatars and theme chrome images. */
+const ICON_OR_AVATAR =
+	/(?:^|[-_/])(?:avatar|profile[-_]?image|hatena-id-icon|user[-_]?icon|emoji|favicon|icon)(?:[-_/.]|$)/i;
+
+/** Math/formula images whose alt or class carries LaTeX — never dropped by size. */
+const MATH_IMAGE_CLASS = /^(?:latex|tex|math|mwe-math)/i;
+
+const SMALL_IMAGE_MAX_PX = 32;
+const AVATAR_IMAGE_MAX_PX = 48;
+const EMOJI_IMAGE = /(?:^|\b)(?:emoji|wp-smiley|twemoji)(?:\b|$)/i;
+
+const parsePx = (value: string | undefined): number | undefined => {
+	if (!value) {
+		return undefined;
+	}
+	const trimmed = value.trim();
+	// Only bare numbers or explicit `px` values are pixel dimensions; `%`, `em`, `rem`, `vw` are not.
+	const match = /^(\d+(?:\.\d+)?)(?:px)?$/i.exec(trimmed);
+	if (!match) {
+		return undefined;
+	}
+	const parsed = Number.parseFloat(match[1]);
+	return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+};
+
+const parseAttrPx = (node: Element, name: string): number | undefined => {
+	const raw = node.properties?.[name];
+	if (typeof raw === "number") {
+		return Number.isFinite(raw) && raw > 0 ? raw : undefined;
+	}
+	if (typeof raw === "string") {
+		return parsePx(raw);
+	}
+	return undefined;
+};
+
+const imageDimensions = (node: Element): { width?: number; height?: number } => {
+	const style = stringProperty(node, "style") ?? "";
+	const widths = [
+		parseAttrPx(node, "width"),
+		parsePx(style.match(STYLE_WIDTH)?.[1]),
+		parseAttrPx(node, "data-rwidth"),
+		parseAttrPx(node, "dataRwidth"),
+	].filter((value): value is number => value !== undefined && value > 0);
+	const heights = [
+		parseAttrPx(node, "height"),
+		parsePx(style.match(STYLE_HEIGHT)?.[1]),
+		parseAttrPx(node, "data-rheight"),
+		parseAttrPx(node, "dataRheight"),
+	].filter((value): value is number => value !== undefined && value > 0);
+
+	if (widths.length === 0 && heights.length === 0) {
+		const src = stringProperty(node, "src") ?? "";
+		const hint = parsePx(src.match(URL_WIDTH_HINT)?.[1]);
+		if (hint !== undefined) {
+			widths.push(hint);
+		}
+	}
+
+	return {
+		width: widths.length > 0 ? Math.min(...widths) : undefined,
+		height: heights.length > 0 ? Math.min(...heights) : undefined,
+	};
+};
+
+const isEmojiImage = (node: Element): boolean => {
+	const src = stringProperty(node, "src") ?? "";
+	return EMOJI_IMAGE.test(`${classList(node).join(" ")} ${src}`);
+};
+
+const isMathImage = (node: Element): boolean => {
+	if (stringProperty(node, "data-latex") || stringProperty(node, "data-math")) {
+		return true;
+	}
+	return classList(node).some((name) => MATH_IMAGE_CLASS.test(name));
+};
+
+/**
+ * Drops tracking pixels, tiny decorative icons and inline author avatars.
+ *
+ * Pages embed 1×1 beacons (e.g. Comscore inside `<noscript>`), 16×16 author avatars next to
+ * usernames (Hatena), and tiny command icons inside headings. Converted to Markdown, each one
+ * adds a noisy `![](https://…)` link with no information. Math images, table status icons, and
+ * 3+ repeated star-rating runs are spared.
+ */
+const withinPx = (width: number | undefined, height: number | undefined, limit: number): boolean =>
+	(width !== undefined && width <= limit) || (height !== undefined && height <= limit);
+
+const isDecorativeImage = (
+	child: Element,
+	inHeading: boolean,
+	inTableCell: boolean,
+	srcCounts: Map<string, number>,
+): boolean => {
+	if (isMathImage(child)) {
+		return false;
+	}
+	const src = stringProperty(child, "src") ?? "";
+	const alt = (stringProperty(child, "alt") ?? "").trim();
+	const { width, height } = imageDimensions(child);
+
+	if (TRACKING_PIXEL_URL.test(src) || withinPx(width, height, 2)) {
+		return true;
+	}
+	if (inTableCell || (!inHeading && src && (srcCounts.get(src) ?? 0) >= 3 && !ICON_OR_AVATAR.test(src))) {
+		return false;
+	}
+
+	const isSmall = withinPx(width, height, SMALL_IMAGE_MAX_PX);
+	const isAvatarSized = withinPx(width, height, AVATAR_IMAGE_MAX_PX);
+	const looksIconOrAvatar = ICON_OR_AVATAR.test(`${classList(child).join(" ")} ${src}`);
+
+	return (
+		(isSmall && (alt === "" || inHeading || looksIconOrAvatar)) ||
+		(isAvatarSized && looksIconOrAvatar && alt === "") ||
+		(inHeading && alt === "" && /\.(?:gif|png|svg)(?:[?#]|$)/i.test(src))
+	);
+};
+
+export const dropDecorativeImages = (tree: Hast): void => {
+	const srcCounts = new Map<string, number>();
+	walk(tree, (node) => {
+		if (isElement(node) && node.tagName === "img") {
+			const src = stringProperty(node, "src");
+			if (src) {
+				srcCounts.set(src, (srcCounts.get(src) ?? 0) + 1);
+			}
+		}
+	});
+
+	const doomed = new Set<Element>();
+	const handleImg = (children: Hast[], index: number, child: Element, heading: boolean, cell: boolean): void => {
+		const alt = (stringProperty(child, "alt") ?? "").trim();
+		if (alt && isEmojiImage(child)) {
+			children[index] = { type: "text", value: alt };
+		} else if (isDecorativeImage(child, heading, cell, srcCounts)) {
+			doomed.add(child);
+		}
+	};
+	const visit = (node: Hast, inHeading: boolean, inTableCell: boolean): void => {
+		if (!("children" in node)) {
+			return;
+		}
+		const children = node.children as Hast[];
+		for (let i = 0; i < children.length; i++) {
+			const child = children[i];
+			if (!isElement(child)) {
+				continue;
+			}
+			const heading = inHeading || /^h[1-6]$/.test(child.tagName);
+			const cell = inTableCell || child.tagName === "td" || child.tagName === "th";
+			if (child.tagName === "img") {
+				handleImg(children, i, child, heading, cell);
+			} else {
+				visit(child, heading, cell);
+			}
+		}
+	};
+
+	visit(tree, false, false);
+	if (doomed.size > 0) {
+		pruneInPlace(tree, (node) => !(isElement(node) && doomed.has(node)));
+	}
+};
+
 /** KaTeX renders the formula twice; the styled HTML copy is the redundant one. */
 const katexDuplicates = (node: Element): Element[] => {
 	const classes = classList(node);
@@ -414,9 +590,82 @@ const hasClass = (node: Hast, name: string): boolean => isElement(node) && class
  * a wrapper that is not itself `.highlight` and holds a `div.highlight` — because other sites use
  * `highlight-*` classes for other things (GitHub's `highlight highlight-text-html-basic`).
  */
+/** Wrapper containers that may declare a code block's language via `data-lang` / `data-language`. */
+const CODE_WRAPPER_TAGS = new Set(["div", "figure", "section"]);
+
+/** Valid fence language token copied from a wrapper attribute. */
+const WRAPPER_ATTR_LANGUAGE = /^[A-Za-z][\w+#.-]{0,31}$/;
+
+/** Natural-language locale tags commonly placed on page wrappers (`<div data-lang="en">`), never code languages. */
+const LOCALE_LANGUAGE_CODES = new Set([
+	"en",
+	"ja",
+	"zh",
+	"ko",
+	"fr",
+	"de",
+	"es",
+	"pt",
+	"it",
+	"ru",
+	"ar",
+	"nl",
+	"sv",
+	"vi",
+	"th",
+	"id",
+	"tr",
+	"uk",
+	"he",
+	"hi",
+	"fa",
+]);
+const BCP47_LOCALE_RE = /^[a-z]{2,3}-[a-z]{2,4}$/i;
+
+const isLocaleCode = (value: string): boolean => {
+	const lower = value.toLowerCase();
+	return LOCALE_LANGUAGE_CODES.has(lower) || BCP47_LOCALE_RE.test(lower);
+};
+
+/** Finds a `<pre>` nested at most `maxDepth` element levels below `root` (true code wrappers only). */
+const findShallowPre = (root: Element, maxDepth: number): Element | undefined => {
+	if (maxDepth <= 0) {
+		return undefined;
+	}
+	for (const child of root.children) {
+		if (!isElement(child)) {
+			continue;
+		}
+		if (child.tagName === "pre") {
+			return child;
+		}
+		const nested = findShallowPre(child, maxDepth - 1);
+		if (nested) {
+			return nested;
+		}
+	}
+	return undefined;
+};
+
 export const readWrapperLanguages = (tree: Hast): void => {
 	walk(tree, (node) => {
-		if (!isElement(node) || node.tagName !== "div") {
+		if (!(isElement(node) && CODE_WRAPPER_TAGS.has(node.tagName))) {
+			return;
+		}
+		const attrLang = (stringProperty(node, "data-lang") ?? stringProperty(node, "data-language"))?.trim();
+		if (
+			attrLang &&
+			WRAPPER_ATTR_LANGUAGE.test(attrLang) &&
+			!NOT_A_LANGUAGE.has(attrLang.toLowerCase()) &&
+			!isLocaleCode(attrLang)
+		) {
+			const pre = findShallowPre(node, 2);
+			if (pre && pre.properties.dataLanguage === undefined) {
+				pre.properties.dataLanguage = attrLang;
+			}
+			// Never halt subtree traversal: inner wrappers may carry their own language attributes or classes.
+		}
+		if (node.tagName !== "div") {
 			return;
 		}
 		const classes = classList(node);
@@ -621,6 +870,7 @@ export const normalizeHast = (tree: Hast, options: NormalizeOptions = {}): Hast 
 
 	if (images) {
 		resolveImageSources(tree);
+		dropDecorativeImages(tree);
 		dropRepeatedImages(tree);
 	}
 	if (math) {
