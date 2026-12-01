@@ -3,6 +3,7 @@ import type { Nodes as Hast } from "hast";
 import { stripNonContent } from "../extractors/lib/sanitize";
 import { MetricsCollector, cloneHast } from "../utils/hast-fast";
 import { buildPageSignature, resolveAdapterByFingerprint, resolveAdapterByHost } from "./registry";
+import { amazonAdapter } from "./sites/amazon";
 import { DECLARATIVE_ADAPTERS } from "./sites/declarative";
 import { hackernewsAdapter } from "./sites/hackernews";
 import { youtubeAdapter } from "./sites/youtube";
@@ -14,7 +15,12 @@ import type { AdapterContext, SiteAdapter } from "./types";
  * Host-specific adapters come first so that a site with its own entry is not claimed by a
  * generic documentation-framework fingerprint that would also match it.
  */
-export const BUILTIN_ADAPTERS: SiteAdapter[] = [youtubeAdapter, hackernewsAdapter, ...DECLARATIVE_ADAPTERS];
+export const BUILTIN_ADAPTERS: SiteAdapter[] = [
+	youtubeAdapter,
+	hackernewsAdapter,
+	amazonAdapter,
+	...DECLARATIVE_ADAPTERS,
+];
 
 export const adapterById = (id: string): SiteAdapter | undefined =>
 	BUILTIN_ADAPTERS.find((adapter) => adapter.id === id);
@@ -79,6 +85,7 @@ export {
 	resolveAdapter,
 	selectFirst,
 } from "./registry";
+export { amazonAdapter } from "./sites/amazon";
 export { DECLARATIVE_ADAPTERS } from "./sites/declarative";
 export { hackernewsAdapter } from "./sites/hackernews";
 export { youtubeAdapter, youtubeCaptionTracks, type CaptionTrack } from "./sites/youtube";

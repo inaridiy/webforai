@@ -202,6 +202,38 @@ const metadataList = (details: VideoDetails): Element | undefined => {
 	return items.length > 0 ? element("ul", items) : undefined;
 };
 
+/** Extracts chapter titles and timestamps from `ytInitialData` when present in the watch page. */
+const extractChapters = (root: Hast): Array<{ time: string; title: string }> => {
+	const chapters: Array<{ time: string; title: string }> = [];
+	const seen = new Set<string>();
+	for (const source of scriptText(root)) {
+		if (!source.includes("chapterRenderer")) {
+			continue;
+		}
+		const pattern =
+			/"chapterRenderer":\{"title":\{"simpleText":"((?:\\.|[^"\\])+)"\}[^}]*"timeRangeStartMillis":(\d+)/g;
+		for (const match of source.matchAll(pattern)) {
+			const millis = Number(match[2]);
+			if (!Number.isFinite(millis)) {
+				continue;
+			}
+			const time = formatDuration(Math.floor(millis / 1000));
+			let title = match[1];
+			try {
+				title = JSON.parse(`"${match[1]}"`) as string;
+			} catch {
+				// Keep raw string.
+			}
+			const key = `${time}|${title}`;
+			if (!seen.has(key)) {
+				seen.add(key);
+				chapters.push({ time, title });
+			}
+		}
+	}
+	return chapters;
+};
+
 export const youtubeAdapter: SiteAdapter = {
 	id: "youtube",
 
@@ -240,6 +272,17 @@ export const youtubeAdapter: SiteAdapter = {
 		if (description) {
 			children.push(heading(2, "Description"));
 			children.push(...descriptionNodes(description));
+		}
+
+		const chapters = extractChapters(hast);
+		if (chapters.length > 0) {
+			children.push(heading(2, "Chapters"));
+			children.push(
+				element(
+					"ul",
+					chapters.map((chapter) => element("li", [text(`${chapter.time} ${chapter.title}`)])),
+				),
+			);
 		}
 
 		const tracks = youtubeCaptionTracks(hast);
