@@ -39,6 +39,58 @@ const LINE_ELEMENTS = new Set([
 /** The start of a script or style element, or of a comment (whose content is not markup). */
 const SCRIPT_OR_STYLE_START = /<!--|<(script|style)(?=[\s/>])/gi;
 
+/**
+ * Whether a script body read from `from` to `to` leaves the tokenizer in the spec's script data
+ * double-escaped state (`<!-- <script>`), where `</script>` is text; `state` carries the escape
+ * state (0 plain, 1 escaped, 2 double escaped) and the dashes just read between calls.
+ */
+const SCRIPT_ESCAPE_TOKEN = /<!--|-->|<(\/?)script[\s/>]/gi;
+const scriptDoubleEscaped = (html: string, from: number, to: number, state: { escape: number }): boolean => {
+	SCRIPT_ESCAPE_TOKEN.lastIndex = from;
+	for (let token = SCRIPT_ESCAPE_TOKEN.exec(html); token && token.index < to; token = SCRIPT_ESCAPE_TOKEN.exec(html)) {
+		if (token[0] === "<!--") {
+			if (state.escape === 0) {
+				state.escape = 1;
+			}
+			// In `<!-->` the dashes are also the start of `-->`.
+			SCRIPT_ESCAPE_TOKEN.lastIndex = token.index + 2;
+		} else if (token[0] === "-->") {
+			state.escape = 0;
+		} else if (token[1] === "" && state.escape === 1) {
+			state.escape = 2;
+		} else if (token[1] === "/" && state.escape === 2) {
+			state.escape = 1;
+		}
+	}
+	return state.escape === 2;
+};
+
+/** The closing tag that ends a script body starting at `bodyStart`, as the tokenizer finds it. */
+const scriptClose = (html: string, bodyStart: number): RegExpExecArray | null => {
+	const closing = CLOSING_TAG.script as RegExp;
+	const state = { escape: 0 };
+	let scanned = bodyStart;
+	closing.lastIndex = bodyStart;
+	for (let close = closing.exec(html); close; close = closing.exec(html)) {
+		if (!scriptDoubleEscaped(html, scanned, close.index, state)) {
+			return close;
+		}
+		// Inside `<!-- <script>`: this `</script>` returns to the escaped state.
+		state.escape = 1;
+		scanned = close.index + 1;
+		closing.lastIndex = close.index + 1;
+	}
+	return null;
+};
+
+/** Where a comment ends in the tokenizer: `-->` or `--!>`. */
+const commentEnd = (html: string, from: number): number => {
+	const end = /--!?>/g;
+	end.lastIndex = from;
+	const match = end.exec(html);
+	return match ? match.index + match[0].length : -1;
+};
+
 /** Where a script or style body ends: its closing tag, as the HTML tokenizer recognises it. */
 const CLOSING_TAG: Record<string, RegExp> = {
 	script: /<\/script[\s/>]/gi,
@@ -116,11 +168,11 @@ export const stripScriptBodies = (html: string): string => {
 	for (let match = start.exec(html); match; match = start.exec(html)) {
 		if (match[1] === undefined) {
 			// A `<script>` inside a comment is text; skip to the comment's end.
-			const commentEnd = html.indexOf("-->", match.index + 4);
-			if (commentEnd < 0) {
+			const end = commentEnd(html, match.index + 4);
+			if (end < 0) {
 				break;
 			}
-			start.lastIndex = commentEnd + 3;
+			start.lastIndex = end;
 			continue;
 		}
 		const tag = match[1].toLowerCase();
@@ -130,7 +182,7 @@ export const stripScriptBodies = (html: string): string => {
 		}
 		const closing = CLOSING_TAG[tag] as RegExp;
 		closing.lastIndex = bodyStart;
-		const close = closing.exec(html);
+		const close = tag === "script" ? scriptClose(html, bodyStart) : closing.exec(html);
 		if (!close) {
 			// The tokenizer reads everything after an unclosed script or style as its body.
 			break;

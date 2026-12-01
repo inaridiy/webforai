@@ -1,6 +1,7 @@
 // Vendored from htmlparser2 10.1.0 (MIT, see THIRD_PARTY_NOTICES.md): https://github.com/fb55/htmlparser2/blob/master/src/Tokenizer.ts
 // Modified: this header, the import path below, CDATA outside foreign content, entities in
-// `textarea`, comments ended by `--!>` and the script data double-escaped state (marked "webforai").
+// `textarea`, comments ended by `--!>`, the script data double-escaped state and raw text after a
+// self-closing special start tag in HTML (marked "webforai").
 // Vendored rather than imported because the package entry point pulls in domutils,
 // dom-serializer and a second copy of entities (about 75 KB minified) that bundlers do not drop.
 import {
@@ -574,9 +575,17 @@ export default class Tokenizer {
     private stateInSelfClosingTag(c: number): void {
         if (c === CharCodes.Gt) {
             this.cbs.onselfclosingtag(this.index);
-            this.state = State.Text;
+            // webforai: HTML ignores the self-closing flag, so `<script/>` and `<textarea/>` still
+            // start raw text (`<script src="a.js"/>` hides markup up to `</script>`, as in the spec);
+            // only in SVG and MathML does it close the element.
+            if (this.isSpecial && !this.xmlMode && !this.cbs.inForeignContent?.()) {
+                this.state = State.InSpecialTag;
+                this.sequenceIndex = 0;
+            } else {
+                this.state = State.Text;
+                this.isSpecial = false; // Reset special state, in case of self-closing special tags
+            }
             this.sectionStart = this.index + 1;
-            this.isSpecial = false; // Reset special state, in case of self-closing special tags
         } else if (!isWhitespace(c)) {
             this.state = State.BeforeAttributeName;
             this.stateBeforeAttributeName(c);

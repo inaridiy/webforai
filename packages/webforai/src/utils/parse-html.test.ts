@@ -72,6 +72,8 @@ describe("parseHtml matches parse5 where conversion depends on it", () => {
 		"a comment the input ends in leaves out the dashes read toward its end": "<p>x<!--a--",
 		"</script> inside <!-- <script> belongs to the script":
 			"<script><!-- <script></script> --></script><p>after</p><script><!--<SCRIPT >x</Script\n>y--></script>z",
+		"a self-closing script, style or textarea still starts raw text in HTML, not in SVG or MathML":
+			'<script src="a.js"/><p>x</p></script>y<style/><b>a</b></style><textarea/><b>t</b></textarea><svg><script/><text>t</text></svg><math><style/><mi>x</mi></math>',
 		"an ordinary commented-out script still ends at </script>":
 			"<script><!-- x //--></script><p>a</p><script>a<!--b</script>c<script><!--<scripts>x</script>y",
 		"U+0000 is dropped from HTML text and replaced elsewhere, as the spec does":
@@ -129,8 +131,20 @@ describe("stripScriptBodies", () => {
 		expect(stripScriptBodies("<p>a</p><script>never closed")).toBe("<p>a</p><script>never closed");
 	});
 
+	it("ends a script where the tokenizer does, past </script> inside <!-- <script>", () => {
+		expect(stripScriptBodies("<script><!-- <script></script> --></script><p>after</p>")).toBe(
+			"<script></script><p>after</p>",
+		);
+		expect(stripScriptBodies("<script><!-- x //--></script><p>a</p>")).toBe("<script></script><p>a</p>");
+	});
+
+	it("ends a comment at --!> too", () => {
+		expect(stripScriptBodies("<!-- x --!><script>y</script><p>z</p>")).toBe("<!-- x --!><script></script><p>z</p>");
+	});
+
 	it("stays linear on hostile input", () => {
 		const started = performance.now();
+		stripScriptBodies(`<script><!--<script>${"</script>".repeat(50_000)}`);
 		stripScriptBodies("<script a='".repeat(50_000));
 		stripScriptBodies("<style>x".repeat(50_000));
 		stripScriptBodies(`<script>${"</scrip".repeat(100_000)}</script>`.repeat(10));
