@@ -400,10 +400,12 @@ const containsExternalLink = (node: Mdast): boolean => {
 	return false;
 };
 
+const TOC_HEADING = /^(?:table of contents|contents|in this article|on this page|目次|もくじ)$/i;
+
 /**
- * Removes top-level headings that introduce no body content before the next heading of equal or
- * higher level (or the end of the document). Linked headings (teaser/card headlines) and
- * headings inside list items or blockquotes are spared.
+ * Removes trailing empty headings at the end of the document and orphaned Table-of-Contents
+ * headings left empty after their TOC list was dropped. Mid-document eyebrow/kicker headings
+ * (common on service/landing pages) and linked headings are preserved.
  */
 const pruneEmptyHeadings = (root: Mdast): void => {
 	if (!("children" in root)) {
@@ -414,14 +416,27 @@ const pruneEmptyHeadings = (root: Mdast): void => {
 	if (!hasBody) {
 		return;
 	}
+	// 1. Remove orphaned TOC headings immediately followed by another heading or EOF.
 	for (let index = parent.children.length - 1; index >= 0; index--) {
 		const child = parent.children[index] as Mdast;
 		if (child.type !== "heading" || containsExternalLink(child)) {
 			continue;
 		}
 		const next = parent.children[index + 1] as Mdast | undefined;
-		if (!next || (next.type === "heading" && (next as Heading).depth <= (child as Heading).depth)) {
+		if (
+			TOC_HEADING.test(plainText(child).trim()) &&
+			(!next || (next.type === "heading" && (next as Heading).depth <= (child as Heading).depth))
+		) {
 			parent.children.splice(index, 1);
+		}
+	}
+	// 2. Remove unlinked trailing headings at the end of the document with zero content after them.
+	while (parent.children.length > 0) {
+		const last = parent.children[parent.children.length - 1] as Mdast;
+		if (last.type === "heading" && !containsExternalLink(last)) {
+			parent.children.pop();
+		} else {
+			break;
 		}
 	}
 };

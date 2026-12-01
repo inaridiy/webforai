@@ -17,12 +17,17 @@ import type { SiteAdapter } from "../types";
 
 const AMAZON_HOST = /(^|\.)amazon\.(com|co\.jp|co\.uk|de|fr|it|es|ca|com\.au|in|com\.br|com\.mx|nl|sg|se|pl|ae|sa)$/;
 
+const SKIP_TEXT_TAGS = new Set(["script", "style", "noscript", "template"]);
+
 const textOf = (node: Hast | undefined): string => {
 	if (!node) {
 		return "";
 	}
 	if (node.type === "text") {
 		return node.value;
+	}
+	if (isElement(node) && SKIP_TEXT_TAGS.has(node.tagName)) {
+		return "";
 	}
 	if ("children" in node) {
 		return (node.children as Hast[]).map(textOf).join(" ");
