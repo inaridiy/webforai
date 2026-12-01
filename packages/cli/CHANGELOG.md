@@ -1,5 +1,12 @@
 # webforai-cli
 
+## 5.0.5
+
+### Patch Changes
+
+- Updated dependencies [[`a46d7ca`](https://github.com/inaridiy/webforai/commit/a46d7ca59ab2d2c728996a9aabe2830121669ca7), [`a46d7ca`](https://github.com/inaridiy/webforai/commit/a46d7ca59ab2d2c728996a9aabe2830121669ca7)]:
+  - webforai@5.3.0
+
 ## 5.0.4
 
 ### Patch Changes
