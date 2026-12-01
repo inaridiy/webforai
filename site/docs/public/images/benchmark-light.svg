@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="928" height="318" viewBox="0 0 928 318" role="img" aria-labelledby="t d" font-family='-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif'>
 <title id="t">webforai compared with other HTML-to-Markdown pipelines</title>
-<desc id="d">webforai: F1 0.877, loses half the content on 5.1% of pages, keeps 98.1% of code blocks; Trafilatura: F1 0.860, loses half the content on 10.2% of pages, keeps 40.5% of code blocks; Defuddle: F1 0.855, loses half the content on 11.5% of pages, keeps 89.7% of code blocks; Readability + Turndown: F1 0.831, loses half the content on 12.6% of pages, keeps 45.2% of code blocks</desc>
+<desc id="d">webforai: F1 0.879, loses half the content on 5.0% of pages, keeps 98.3% of code blocks; Trafilatura: F1 0.860, loses half the content on 10.2% of pages, keeps 40.5% of code blocks; Defuddle: F1 0.855, loses half the content on 11.5% of pages, keeps 89.7% of code blocks; Readability + Turndown: F1 0.831, loses half the content on 12.6% of pages, keeps 45.2% of code blocks</desc>
 <rect x="0.5" y="0.5" width="927" height="317" rx="10" fill="#ffffff" stroke="#d1d9e0"/>
 <g transform="translate(24 22)">
 <text x="196" y="20" font-size="14" fill="#1f2328" font-weight="600">Accuracy<tspan font-size="11.5" font-weight="400" fill="#59636e">  higher is better</tspan></text>
 <text x="196" y="38" font-size="11.5" fill="#59636e">F1 · 511 held-out pages · axis from 0.5</text>
 <line x1="195.5" y1="50" x2="195.5" y2="198" stroke="#d1d9e0" stroke-width="1"/>
-<path d="M196 58h101.56a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-101.56z" fill="#1f8fff"/>
-<text x="309.56" y="73" font-size="13" fill="#1f2328" font-weight="600" style="font-variant-numeric:tabular-nums">0.877</text>
+<path d="M196 58h102.12a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-102.12z" fill="#1f8fff"/>
+<text x="310.12" y="73" font-size="13" fill="#1f2328" font-weight="600" style="font-variant-numeric:tabular-nums">0.879</text>
 <path d="M196 96h96.80a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-96.80z" fill="#8c8b85"/>
 <text x="304.80" y="111" font-size="13" fill="#424a53" style="font-variant-numeric:tabular-nums">0.860</text>
 <path d="M196 134h95.40a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-95.40z" fill="#8c8b85"/>
@@ -17,8 +17,8 @@
 <text x="424" y="20" font-size="14" fill="#1f2328" font-weight="600">Pages lost<tspan font-size="11.5" font-weight="400" fill="#59636e">  lower is better</tspan></text>
 <text x="424" y="38" font-size="11.5" fill="#59636e">half the content missing · 7,809 pages</text>
 <line x1="423.5" y1="50" x2="423.5" y2="198" stroke="#d1d9e0" stroke-width="1"/>
-<path d="M424 58h43.60a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-43.60z" fill="#1f8fff"/>
-<text x="479.60" y="73" font-size="13" fill="#1f2328" font-weight="600" style="font-variant-numeric:tabular-nums">5.1%</text>
+<path d="M424 58h42.67a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-42.67z" fill="#1f8fff"/>
+<text x="478.67" y="73" font-size="13" fill="#1f2328" font-weight="600" style="font-variant-numeric:tabular-nums">5.0%</text>
 <path d="M424 96h91.20a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-91.20z" fill="#8c8b85"/>
 <text x="527.20" y="111" font-size="13" fill="#424a53" style="font-variant-numeric:tabular-nums">10.2%</text>
 <path d="M424 134h103.33a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-103.33z" fill="#8c8b85"/>
@@ -28,8 +28,8 @@
 <text x="652" y="20" font-size="14" fill="#1f2328" font-weight="600">Code blocks kept<tspan font-size="11.5" font-weight="400" fill="#59636e">  higher is better</tspan></text>
 <text x="652" y="38" font-size="11.5" fill="#59636e">750 blocks · 60 pages</text>
 <line x1="651.5" y1="50" x2="651.5" y2="198" stroke="#d1d9e0" stroke-width="1"/>
-<path d="M652 58h133.38a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-133.38z" fill="#1f8fff"/>
-<text x="797.38" y="73" font-size="13" fill="#1f2328" font-weight="600" style="font-variant-numeric:tabular-nums">98%</text>
+<path d="M652 58h133.58a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-133.58z" fill="#1f8fff"/>
+<text x="797.58" y="73" font-size="13" fill="#1f2328" font-weight="600" style="font-variant-numeric:tabular-nums">98%</text>
 <path d="M652 96h52.74a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-52.74z" fill="#8c8b85"/>
 <text x="716.74" y="111" font-size="13" fill="#424a53" style="font-variant-numeric:tabular-nums">41%</text>
 <path d="M652 134h121.62a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-121.62z" fill="#8c8b85"/>
@@ -42,6 +42,6 @@
 <text x="0" y="187" font-size="14" fill="#424a53">Readability + Turndown</text>
 <text x="0" y="236" font-size="11.5" fill="#59636e">Accuracy: WCXB's test split, seven page types, not used to develop webforai. Pages lost: WebMainBench, recall under 0.5.</text>
 <text x="0" y="252" font-size="11.5" fill="#59636e">Code blocks: 60 of webforai's own test pages. Every pipeline with its defaults.</text>
-<text x="0" y="268" font-size="11.5" fill="#59636e">Node 24.15.0, 2026-11-10. Method and limitations: webforai.dev/benchmarks</text>
+<text x="0" y="268" font-size="11.5" fill="#59636e">Node 24.15.0, 2026-12-01. Method and limitations: webforai.dev/benchmarks</text>
 </g>
 </svg>
