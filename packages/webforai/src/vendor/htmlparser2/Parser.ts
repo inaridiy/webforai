@@ -1,5 +1,7 @@
 // Vendored from htmlparser2 10.1.0 (MIT, see THIRD_PARTY_NOTICES.md): https://github.com/fb55/htmlparser2/blob/master/src/Parser.ts
 // Modified: this header, the import path below, the `acceptsEndTag` handler hook, `inForeignContent`,
+// `openElementCount` and `forgetOpenElements` (for a handler that closes elements itself), a count of
+// the open elements by name (an end tag nothing matches no longer searches the whole stack),
 // an attribute bag without a prototype, and the open-element and foreign-context stacks kept with
 // their top at the end (push and pop rather than unshift and shift, which made deep or long runs of
 // unclosed tags quadratic) (marked "webforai").
@@ -227,6 +229,11 @@ export class Parser implements Callbacks {
     private attribs: null | { [key: string]: string } = null;
     /** webforai: the open elements, outermost first (the top of the stack is the last entry). */
     private readonly stack: string[] = [];
+    /**
+     * webforai: how many of each name `stack` holds, so that an end tag with no open element of
+     * its name is ignored without searching a deep stack.
+     */
+    private readonly openCounts = new Map<string, number>();
     /** Determines whether self-closing tags are recognized. webforai: the top is the last entry. */
     private readonly foreignContext: boolean[];
     private readonly cbs: Partial<Handler>;
@@ -313,12 +320,13 @@ export class Parser implements Callbacks {
                 this.stack.length > 0 &&
                 impliesClose.has(this.stack[this.stack.length - 1])
             ) {
-                const element = this.stack.pop()!;
+                const element = this.popOpenElement();
                 this.cbs.onclosetag?.(element, true);
             }
         }
         if (!this.isVoidElement(name)) {
             this.stack.push(name); // webforai
+            this.openCounts.set(name, (this.openCounts.get(name) ?? 0) + 1); // webforai
 
             if (this.htmlMode) {
                 if (foreignContextElements.has(name)) {
@@ -376,11 +384,11 @@ export class Parser implements Callbacks {
 
         if (!this.isVoidElement(name)) {
             // webforai: the innermost match is the last one.
-            const pos = this.stack.lastIndexOf(name);
+            const pos = this.openCounts.get(name) ? this.stack.lastIndexOf(name) : -1;
             // webforai: let the handler refuse an end tag whose element is out of scope.
             if (pos !== -1 && this.cbs.acceptsEndTag?.(name, this.stack, pos) !== false) {
                 while (this.stack.length > pos) {
-                    const element = this.stack.pop()!;
+                    const element = this.popOpenElement();
                     // We know the stack has sufficient elements.
                     this.cbs.onclosetag?.(element, this.stack.length !== pos);
                 }
@@ -425,7 +433,7 @@ export class Parser implements Callbacks {
         if (this.stack[this.stack.length - 1] === name) {
             // If the opening tag isn't implied, the closing tag has to be implied.
             this.cbs.onclosetag?.(name, !isOpenImplied);
-            this.stack.pop(); // webforai
+            this.popOpenElement(); // webforai
         }
     }
 
@@ -524,6 +532,28 @@ export class Parser implements Callbacks {
         this.startIndex = endIndex + 1;
     }
 
+    /** webforai: how many elements are open, the tag being opened included once it is pushed. */
+    public get openElementCount(): number {
+        return this.stack.length;
+    }
+
+    /**
+     * webforai: forgets the open elements at `start…end` of the stack (outermost first), which the
+     * handler has closed itself or never opened, so that their end tags find nothing to close.
+     */
+    public forgetOpenElements(start: number, end: number): void {
+        for (const name of this.stack.splice(start, end - start)) {
+            this.openCounts.set(name, (this.openCounts.get(name) ?? 1) - 1);
+        }
+    }
+
+    /** webforai: pops the top of the stack, keeping `openCounts`. */
+    private popOpenElement(): string {
+        const name = this.stack.pop()!;
+        this.openCounts.set(name, (this.openCounts.get(name) ?? 1) - 1);
+        return name;
+    }
+
     /** @internal webforai: lets the tokenizer read CDATA sections only in SVG and MathML. */
     inForeignContent(): boolean {
         return this.foreignContext[this.foreignContext.length - 1] === true;
@@ -575,6 +605,7 @@ export class Parser implements Callbacks {
         this.attribname = "";
         this.attribs = null;
         this.stack.length = 0;
+        this.openCounts.clear(); // webforai
         this.startIndex = 0;
         this.endIndex = 0;
         this.cbs.onparserinit?.(this);

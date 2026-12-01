@@ -62,6 +62,11 @@ describe("parseHtml matches parse5 where conversion depends on it", () => {
 			"<title>a &amp; b</title><textarea>&lt;p&gt; &amp;amp;</textarea><xmp>&lt;x&gt;</xmp><script>&lt;</script>",
 		"CDATA in SVG and MathML is text":
 			"<svg><text><![CDATA[a < b]]></text></svg><math><mi><![CDATA[x]]></mi></math><p><![CDATA[c]]>d</p>",
+		"end tags of elements closed early close nothing":
+			"<p><span>a<div>b</div>c</span></p>d<ul><li><p>one<li>two</p>three</ul><dl><dd><p>a<dd>b</p>c</dl>",
+		"end tags of ignored start tags close nothing":
+			"<div><td>x<span>y</td>z</div><div><image>x<span>y</image>z</div><div><bgsound>x<span>y</bgsound>z</div>",
+		"document wrapper end tags close nothing": "<body><div>x</body>y<html><head></head><body><span>a</html>b",
 		"tag and attribute names that collide with Object.prototype":
 			'<constructor constructor="1">b</constructor><div><tostring>x</tostring></div><table><valueof>y</valueof><tr><td><hasownproperty>z</table><dl><constructor>w</dl><math><constructor>v</constructor></math>',
 	};

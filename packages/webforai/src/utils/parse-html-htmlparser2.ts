@@ -205,46 +205,56 @@ const acceptsEndTag = (name: string, stack: readonly string[], pos: number): boo
 };
 
 interface OpenTag {
-	/** The element built for this tag; undefined for tags that build nothing (transparent, too deep, nested form). */
+	/** The element built for this tag; undefined for a tag that builds nothing (too deep, a form in a form, void). */
 	node: Element | undefined;
 	/** Where the element's children go: the element, or a template's `content`. */
 	target: Parent | undefined;
 	svg: boolean;
 	line: boolean;
-	/** Closed early in the tree (an `a` opened inside it); its end tag then changes nothing. */
+	/** Closed early in the tree by a link or `nobr` rule; its end tag then changes nothing. */
 	detached: boolean;
 }
 
-/** An element still open in the tree, as the spec's stack of open elements holds it. */
-type LiveTag = OpenTag & { node: Element; target: Parent };
-
 export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineElements: Set<string>): Root => {
 	const root: Root = { type: "root", children: [] };
-	// One entry per open tag htmlparser2 reports, so every close pops the entry its open pushed. Never
-	// searched: entries for tags that built nothing, or that the tree closed early, stay here until
-	// htmlparser2 closes them, and a run of unclosed tags can make it as long as the input.
+	// Entry for entry with htmlparser2's own stack (outermost first), so that every close it reports
+	// pops the entry its open pushed: the elements open in the tree, a form inside a form (its end tag
+	// then closes nothing, where htmlparser2 would close the outer form and everything in it), and
+	// tags past `maxDepth`. Tags that build nothing in the spec (the document wrappers, table parts
+	// outside a table, void elements htmlparser2 does not know) and elements the tree closes early
+	// are taken out of htmlparser2's stack instead, so their end tags close nothing, as in the spec.
 	const open: OpenTag[] = [];
-	// The elements open in the tree, outermost first, and their insertion points (after the root):
-	// what the spec's rules search. At most `maxDepth` long, since deeper tags build nothing.
-	const live: LiveTag[] = [];
+	// The elements open in the tree, outermost first, with their index in `open`: what the spec's
+	// rules search. At most `maxDepth` long, since deeper tags build nothing.
+	const live: { node: Element; at: number }[] = [];
 	const parents: Parent[] = [root];
-	// How many forms and tables `live` holds, so that skipping a tag needs no search.
+	// How many forms and tables `open` holds, so that skipping a tag needs no search.
 	let openForms = 0;
 	let openTables = 0;
 	let svg = false;
 	let dropNewline: Element | undefined;
 	const tables: Element[] = [];
 	const sections: Element[] = [];
+	// biome-ignore lint/style/useConst: assigned once the handlers that read it are built
+	let parser: Parser;
 
 	const current = (): Parent => parents[parents.length - 1] as Parent;
-	const skip = (line = false): void => {
-		open.push({ node: undefined, target: undefined, svg, line, detached: false });
-	};
-	const count = (entry: LiveTag, delta: number): void => {
-		if (entry.node.tagName === "form") {
+	const count = (node: Element, delta: number): void => {
+		if (node.tagName === "form") {
 			openForms += delta;
-		} else if (entry.node.tagName === "table") {
+		} else if (node.tagName === "table") {
 			openTables += delta;
+		}
+	};
+	/**
+	 * For a start tag that leaves nothing open: takes it back out of htmlparser2's stack, or, for a
+	 * tag htmlparser2 treats as void (it reports the close at once), pushes an entry for that close.
+	 */
+	const leaveClosed = (): void => {
+		if (parser.openElementCount > open.length) {
+			parser.forgetOpenElements(open.length, open.length + 1);
+		} else {
+			open.push({ node: undefined, target: undefined, svg, line: false, detached: false });
 		}
 	};
 
@@ -281,7 +291,7 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 	 */
 	const findOpen = (targets: Set<string>, boundaries: Set<string>): number | undefined => {
 		for (let index = live.length - 1; index >= 0; index--) {
-			const tagName = (live[index] as LiveTag).node.tagName;
+			const tagName = (live[index] as (typeof live)[number]).node.tagName;
 			if (targets.has(tagName)) {
 				return index;
 			}
@@ -292,23 +302,40 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 		return undefined;
 	};
 
-	/** Closes everything opened after `live[index]`, and that element too when `inclusive`. Their end tags then change nothing. */
-	const closeFrom = (index: number, inclusive: boolean): void => {
+	/**
+	 * Closes everything opened after `live[index]`, and that element too when `inclusive`, so their
+	 * end tags close nothing. The spec pops these elements off its stack, and so they leave
+	 * htmlparser2's, except after the link and `nobr` rules (`detach`): there the spec's adoption
+	 * agency keeps the block elements inside the link open where this builder closes them, and
+	 * their entries stay to take their end tags, which would otherwise close an outer element.
+	 */
+	const closeFrom = (index: number, inclusive: boolean, detach = false): void => {
 		const first = inclusive ? index : index + 1;
+		if (first >= live.length) {
+			return;
+		}
+		const cut = (live[first] as (typeof live)[number]).at;
+		svg = (open[cut] as OpenTag).svg;
 		for (let above = first; above < live.length; above++) {
-			const entry = live[above] as LiveTag;
-			entry.detached = true;
-			count(entry, -1);
+			count((live[above] as (typeof live)[number]).node, -1);
+		}
+		if (detach) {
+			for (let above = cut; above < open.length; above++) {
+				(open[above] as OpenTag).detached = true;
+			}
+		} else {
+			parser.forgetOpenElements(cut, open.length);
+			open.length = cut;
 		}
 		live.length = first;
 		parents.length = first + 1;
 	};
 
 	/** Closes the nearest open element named in `targets` and everything inside it, unless a boundary comes first. */
-	const closeNearest = (targets: Set<string>, boundaries: Set<string>): void => {
+	const closeNearest = (targets: Set<string>, boundaries: Set<string>, detach = false): void => {
 		const index = findOpen(targets, boundaries);
 		if (index !== undefined) {
-			closeFrom(index, true);
+			closeFrom(index, true, detach);
 		}
 	};
 
@@ -329,7 +356,7 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 	const closeImplied = (name: string): void => {
 		clearToTableContext(name);
 		for (const [targets, boundaries] of CLOSES.get(name) ?? []) {
-			closeNearest(targets, boundaries);
+			closeNearest(targets, boundaries, name === "a" || name === "nobr");
 		}
 		if (CLOSES_P.has(name)) {
 			closeNearest(P, BUTTON_SCOPE);
@@ -349,8 +376,12 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 	 * `maxDepth` (unwrapped, leaving a newline for line-level elements).
 	 */
 	const skipsTag = (name: string): boolean => {
-		if (TRANSPARENT.has(name) || (name === "form" && openForms > 0) || (TABLE_PARTS.has(name) && openTables === 0)) {
-			skip();
+		if (name === "form" && openForms > 0) {
+			open.push({ node: undefined, target: undefined, svg, line: false, detached: false });
+			return true;
+		}
+		if (TRANSPARENT.has(name) || (TABLE_PARTS.has(name) && openTables === 0)) {
+			leaveClosed();
 			return true;
 		}
 		if (parents.length - 1 >= maxDepth) {
@@ -358,13 +389,13 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 			if (line) {
 				appendText(current(), "\n");
 			}
-			skip(line);
+			open.push({ node: undefined, target: undefined, svg, line, detached: false });
 			return true;
 		}
 		return false;
 	};
 
-	const parser = new Parser(
+	parser = new Parser(
 		{
 			acceptsEndTag,
 			onopentag(rawName, attributes) {
@@ -385,12 +416,12 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 					(parent.children as ElementContent[]).push(element);
 				}
 				// Void to the spec, or a form in table context (inserted empty): nothing goes inside, and
-				// the end tag htmlparser2 reports later changes nothing.
+				// its end tag closes nothing.
 				const empty =
 					(EXTRA_VOID.has(rawName) && !svg) ||
 					(name === "form" && parent.type === "element" && TABLE_CONTEXT.has(parent.tagName));
 				if (empty) {
-					open.push({ node: element, target: element, svg, line: false, detached: true });
+					leaveClosed();
 					return;
 				}
 				const target = element.content ?? element;
@@ -399,10 +430,9 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 				} else if (SECTIONS.has(name)) {
 					sections.push(element);
 				}
-				const entry: LiveTag = { node: element, target, svg, line: false, detached: false };
-				open.push(entry);
-				live.push(entry);
-				count(entry, 1);
+				live.push({ node: element, at: open.length });
+				open.push({ node: element, target, svg, line: false, detached: false });
+				count(element, 1);
 				parents.push(target);
 				svg = inSvg && name !== "foreignobject";
 				if (LEADING_NEWLINE.has(name)) {
@@ -434,10 +464,8 @@ export const parseWithHtmlparser2 = (source: string, maxDepth: number, lineEleme
 				}
 				svg = entry.svg;
 				if (entry.node && !entry.detached) {
-					// A live element htmlparser2 closes is the innermost one: whatever the tree opened
-					// after it was closed first, by htmlparser2 or by `closeFrom`.
+					count(entry.node, -1);
 					live.pop();
-					count(entry as LiveTag, -1);
 					parents.pop();
 				} else if (entry.line) {
 					appendText(current(), "\n");
