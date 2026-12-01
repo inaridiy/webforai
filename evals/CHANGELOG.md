@@ -1,5 +1,12 @@
 # @webforai/evals
 
+## 0.0.12
+
+### Patch Changes
+
+- Updated dependencies [[`c382fe9`](https://github.com/inaridiy/webforai/commit/c382fe94d299862603a96412afac824a668c429b), [`c382fe9`](https://github.com/inaridiy/webforai/commit/c382fe94d299862603a96412afac824a668c429b), [`c382fe9`](https://github.com/inaridiy/webforai/commit/c382fe94d299862603a96412afac824a668c429b), [`c382fe9`](https://github.com/inaridiy/webforai/commit/c382fe94d299862603a96412afac824a668c429b)]:
+  - webforai@5.2.0
+
 ## 0.0.11
 
 ### Patch Changes
