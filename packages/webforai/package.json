@@ -213,7 +213,7 @@
 		"rollup-plugin-dts": "6.5.1",
 		"space-separated-tokens": "^2.0.2",
 		"trim-trailing-lines": "^2.1.0",
-		"tsx": "^4.19.1",
+		"tsx": "^4.23.15",
 		"typescript": "^5.4.5",
 		"unist-util-filter": "^5.0.1"
 	}

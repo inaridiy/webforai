@@ -21,7 +21,7 @@
 		"hast-util-to-html": "^9.0.3",
 		"hast-util-to-string": "^3.0.0",
 		"playwright": "^1.62.1",
-		"tsx": "^4.19.1",
+		"tsx": "^4.23.15",
 		"unist-util-filter": "^5.0.1",
 		"webforai": "workspace:^",
 		"zod": "^3.23.8"

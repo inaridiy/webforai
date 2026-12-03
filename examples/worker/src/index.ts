@@ -3,7 +3,7 @@ import puppeteer from "@cloudflare/puppeteer";
 import { vValidator } from "@hono/valibot-validator";
 import { Hono } from "hono";
 import { cache } from "hono/cache";
-import { literal, object, optional, pipe, string, union, url } from "valibot";
+import { url, literal, object, optional, pipe, string, union } from "valibot";
 import { htmlToMarkdown } from "webforai";
 
 type Bindings = { MYBROWSER: puppeteer.BrowserWorker; BROWSER: DurableObjectNamespace<BrowserDO> };
