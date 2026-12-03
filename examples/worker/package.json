@@ -15,7 +15,7 @@
 	},
 	"dependencies": {
 		"@hono/valibot-validator": "^0.2.2",
-		"hono": "^4.10.3",
+		"hono": "^4.13.23",
 		"valibot": "^0.30.0",
 		"webforai": "workspace:^"
 	}
