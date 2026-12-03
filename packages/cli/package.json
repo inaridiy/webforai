@@ -55,8 +55,8 @@
 	},
 	"devDependencies": {
 		"@types/node": "^20.14.10",
-		"esbuild": "^0.19.11",
-		"rimraf": "^5.0.5",
+		"esbuild": "^0.28.2",
+		"rimraf": "^6.1.2",
 		"tsx": "^4.19.1",
 		"typescript": "^5.4.5"
 	}
