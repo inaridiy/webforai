@@ -11,12 +11,12 @@
 		"@cloudflare/puppeteer": "^0.0.6",
 		"@cloudflare/workers-types": "^4.20241018.0",
 		"typescript": "^5.4.5",
-		"wrangler": "^3.81.0"
+		"wrangler": "^4.170.0"
 	},
 	"dependencies": {
-		"@hono/valibot-validator": "^0.2.2",
+		"@hono/valibot-validator": "^0.6.2",
 		"hono": "^4.13.23",
-		"valibot": "^0.30.0",
+		"valibot": "^1.5.0",
 		"webforai": "workspace:^"
 	}
 }

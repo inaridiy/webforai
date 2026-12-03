@@ -18,7 +18,7 @@
 		"ai": "^3.4.7",
 		"arg": "^5.0.2",
 		"dotenv": "^16.4.5",
-		"playwright": "^1.40.1",
+		"playwright": "^1.62.1",
 		"webforai": "workspace:^"
 	},
 	"devDependencies": {
