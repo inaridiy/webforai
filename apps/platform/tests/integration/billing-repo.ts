@@ -21,12 +21,15 @@ import type { AppConfig } from "../../src/env";
 const StripeErrors = Stripe.errors;
 const require = createRequire(import.meta.url);
 const wranglerRequire = createRequire(require.resolve("wrangler/package.json"));
-const { Miniflare } = wranglerRequire("miniflare");
-const runtime = new Miniflare({
-	modules: true,
-	script: "export default { fetch() { return new Response('ok'); } }",
-	d1Databases: ["DB"],
-});
+// Miniflare 5 betas take `workers: [{ config }]`; convert the single-worker (v4) shape.
+const { Miniflare, convertV4MiniflareOptions } = wranglerRequire("miniflare");
+const runtime = new Miniflare(
+	convertV4MiniflareOptions({
+		modules: true,
+		script: "export default { fetch() { return new Response('ok'); } }",
+		d1Databases: ["DB"],
+	}),
+);
 
 const now = new Date("2026-10-01T00:00:00Z");
 const at = (minute: number) => new Date(Date.UTC(2026, 8, 30, 0, minute));
