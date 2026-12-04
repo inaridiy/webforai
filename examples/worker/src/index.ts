@@ -3,7 +3,7 @@ import puppeteer from "@cloudflare/puppeteer";
 import { vValidator } from "@hono/valibot-validator";
 import { Hono } from "hono";
 import { cache } from "hono/cache";
-import { url, literal, object, optional, string, union } from "valibot";
+import { url, literal, object, optional, pipe, string, union } from "valibot";
 import { htmlToMarkdown } from "webforai";
 
 type Bindings = { MYBROWSER: puppeteer.BrowserWorker; BROWSER: DurableObjectNamespace<BrowserDO> };
@@ -13,7 +13,7 @@ const app = new Hono<{ Bindings: Bindings }>();
 const BROWSER_KEYS = ["browser1", "browser2"];
 
 const schema = object({
-	url: string([url()]),
+	url: pipe(string(), url()),
 	mode: optional(union([literal("default"), literal("ai")])),
 });
 

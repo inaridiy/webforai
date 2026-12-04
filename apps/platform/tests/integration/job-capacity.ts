@@ -13,12 +13,15 @@ import { STALE_ACTIVE_JOB_MS, countActiveJobs } from "../../src/ops/limits";
 
 const require = createRequire(import.meta.url);
 const wranglerRequire = createRequire(require.resolve("wrangler/package.json"));
-const { Miniflare } = wranglerRequire("miniflare");
-const runtime = new Miniflare({
-	modules: true,
-	script: "export default { fetch() { return new Response('ok'); } }",
-	d1Databases: ["DB"],
-});
+// Miniflare 5 betas take `workers: [{ config }]`; convert the single-worker (v4) shape.
+const { Miniflare, convertV4MiniflareOptions } = wranglerRequire("miniflare");
+const runtime = new Miniflare(
+	convertV4MiniflareOptions({
+		modules: true,
+		script: "export default { fetch() { return new Response('ok'); } }",
+		d1Databases: ["DB"],
+	}),
+);
 
 const now = new Date("2026-10-01T12:00:00Z");
 const ago = (ms: number) => new Date(now.getTime() - ms);

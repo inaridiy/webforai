@@ -11,12 +11,15 @@ import { createJobsRepo } from "../../src/jobs/repo";
 // Wrangler owns this Miniflare version; exercise its actual bundled D1 runtime.
 const require = createRequire(import.meta.url);
 const wranglerRequire = createRequire(require.resolve("wrangler/package.json"));
-const { Miniflare } = wranglerRequire("miniflare");
-const runtime = new Miniflare({
-	modules: true,
-	script: "export default { fetch() { return new Response('ok'); } }",
-	d1Databases: ["DB"],
-});
+// Miniflare 5 betas take `workers: [{ config }]`; convert the single-worker (v4) shape.
+const { Miniflare, convertV4MiniflareOptions } = wranglerRequire("miniflare");
+const runtime = new Miniflare(
+	convertV4MiniflareOptions({
+		modules: true,
+		script: "export default { fetch() { return new Response('ok'); } }",
+		d1Databases: ["DB"],
+	}),
+);
 try {
 	const binding: D1Database = await runtime.getD1Database("DB");
 	const migrationDir = fileURLToPath(new URL("../../drizzle/", import.meta.url));

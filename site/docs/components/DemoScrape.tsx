@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, type JSX, useEffect, useState } from "react";
 import { Streamdown } from "streamdown";
 import { PLATFORM_DEMO_ENDPOINT, PLATFORM_ORIGIN, type PlatformRegion } from "./platform";
 import "streamdown/styles.css";
